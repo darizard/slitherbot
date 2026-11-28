@@ -123,4 +123,4 @@ export type TwitchEventRequest = Request & {
 
 }
 
-export * as default from './eventsubtypes.js';
+export * as default from './eventsubtypes.js'

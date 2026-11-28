@@ -1,5 +1,5 @@
-import { EventAlertCategory } from '../types/alerttypes.js';
-import { SubscriptionType } from '../types/eventsubtypes.js';
+import { EventAlertCategory } from '../types/alerttypes.js'
+import { SubscriptionType } from '../types/eventsubtypes.js'
 
 export class SlitherEventAlerts {
 
@@ -10,7 +10,7 @@ export class SlitherEventAlerts {
         'Raids', 
         'Hype Trains', 
         'Bits'
-    ];
+    ]
 
     static readonly categoryToEventsMap: Map<EventAlertCategory, Set<SubscriptionType>> = new Map([
         ['Follows', new Set<SubscriptionType>(['channel.follow'])],
@@ -23,17 +23,17 @@ export class SlitherEventAlerts {
         ['Channel Points', new Set<SubscriptionType>(['channel.channel_points_custom_reward_redemption.add',
                                             'channel.channel_points_custom_reward_redemption.update'])],
         ['Bits', new Set<SubscriptionType>(['channel.bits.use'])]
-    ]);
+    ])
 
     static readonly eventToCategoryMap: Map<SubscriptionType, EventAlertCategory> = (() => {
 
-        const rtnMap = new Map<SubscriptionType, EventAlertCategory>();
+        const rtnMap = new Map<SubscriptionType, EventAlertCategory>()
         this.categoryToEventsMap.keys().forEach((category) => {
-            this.categoryToEventsMap.get(category)?.forEach((subType) => { rtnMap.set(subType,category); })
+            this.categoryToEventsMap.get(category)?.forEach((subType) => { rtnMap.set(subType,category) })
         })
-        return rtnMap;
+        return rtnMap
         
-    })();
+    })()
     
     
 
