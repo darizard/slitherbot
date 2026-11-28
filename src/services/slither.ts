@@ -7,13 +7,9 @@ import { getAlertsTokenForUser } from '../db/queries/slitherauth.js'
 
 import type { AlertPostReqBody, AlertUpdateData, EventAlertCategory, EventAlertDetails } from '../types/alerttypes.js'
 
-/*******************************************************************************
-*******************************     HOME PAGE     ******************************
-********************************************************************************/
-
 // Types for the service return value to ensure type safety between layers
 export interface HomePageData {
-    navItems: { label: string; href: string }[]
+    navItems: { label: string, href: string }[]
     alertsUrl: string
     alertsMap: Map<EventAlertCategory, Map<string, Omit<EventAlertDetails, 'imageFile' | 'audioFile' | 'category' | 'subscriptionType'>>>
     defaultCategory: EventAlertCategory

@@ -163,7 +163,6 @@ async function refreshUserAccessTokens(tokens: { channel_id: string, refresh_tok
                     valid: true
                 })
             else if(res.status === 401 || res.status === 400) {
-                console.log(`Received ${res.status} status for refresh token for channel_id: ${token.channel_id}`)
                 refresh_results_arr.push({ channel_id: token.channel_id,
                                             valid: false
                                             
