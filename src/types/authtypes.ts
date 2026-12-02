@@ -120,13 +120,13 @@ export function isUATRefreshResponse(obj: unknown): obj is UATRefreshResponse {
     )
 }
 
-export type AuthCode = {
+export type TwitchAuthCodeQuery = {
     code: string
     scope: string
     state?: string
 }
 
-export function isTwitchAuthCode(obj: unknown): obj is AuthCode {
+export function isTwitchAuthCodeQuery(obj: unknown): obj is TwitchAuthCodeQuery {
     return (
         typeof obj === 'object' && obj !== null
         && 'code' in obj && typeof obj.code === 'string'
@@ -173,13 +173,13 @@ export function isUAT(obj: unknown): obj is UAT {
     )
 }
 
-export type AuthError = {
+export type TwitchAuthErrorQuery = {
     error: string
     error_description: string
     state?: string
 }
 
-export function isAuthError(obj: unknown): obj is AuthError {
+export function isTwitchAuthErrorQuery(obj: unknown): obj is TwitchAuthErrorQuery {
     return (
         typeof obj === 'object' && obj !== null
         && 'error' in obj && typeof obj.error === 'string'
