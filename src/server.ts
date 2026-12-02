@@ -34,11 +34,10 @@ httpServer.listen(8080, async () => {
 
 async function runStartup() {
 
-	await initOAuthUATs()
+	await eventsubclient.initialize()
 	setInterval(() => {
 		initOAuthUATs()
-	}, 60 * 60 * 1000) // Validate tokens every hour
-	await eventsubclient.initialize()
+	}, 60 * 60 * 1000) // Validate tokens every hour. This is also done during eventsubclient.initialize()
 	await eventalertsclient.initialize()
 
 }

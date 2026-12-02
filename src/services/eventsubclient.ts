@@ -15,9 +15,10 @@
 import express from 'express'
 
 // internal app imports
-import { getValidatedAAT } from './twitchauth.js'
+import { getValidatedAAT, initOAuthUATs } from './twitchauth.js'
 import { twitchConfig } from '../config.js'
-import eventsubtypes from '../types/eventsubtypes.js'
+import type { CreateSubscriptionRequestBody, SlitherEventSubscription, SubscriptionType, 
+			  TwitchEventNotification, WebhookCallbackChallengeRequestBody } from '../types/eventsubtypes.js'
 
 // DB imports
 import eventsubsql from '../db/queries/eventsub.js'
@@ -42,10 +43,11 @@ export * as default from './eventsubclient.js'
 
 /*************************************************************************
  * Establishes/validates a Twitch OAuth App Access Token and maintains EventSub
- * Subscriptions. The server must ensure all App and User Access Tokens are 
- * validated and updated in the database before calling this message.
+ * Subscriptions.
  *************************************************************************/
 export async function initialize(): Promise<void> {
+
+	await initOAuthUATs()
 
 	// Validates App Access Token in DB, then obtains and immediately validates a new one if necessary
 	const appToken = await getValidatedAAT()
@@ -60,7 +62,7 @@ export async function initialize(): Promise<void> {
 	const dbSubsMap = await eventsubsql.getAllSubs()
 		.then((allSubs) => {
 
-			const dbSubMap = new Map<{ channel_id: string, type: eventsubtypes.SubscriptionType }, string | null>()
+			const dbSubMap = new Map<{ channel_id: string, type: SubscriptionType }, string | null>()
 			allSubs.forEach((dbUserSub) => { 
 				dbSubMap.set({ channel_id: dbUserSub.channel_id, type: dbUserSub.type }, dbUserSub.id)
 			})
@@ -86,7 +88,7 @@ export async function initialize(): Promise<void> {
 	
 	// 1. Loop through all of the twitch subs and assign the subscription ID to each {user, subType} value via a map.
 	// App-level sub types will map the subscription ID to the type only
-	const dbSubsToUpsert = new Set<eventsubtypes.SlitherEventSubscription>()
+	const dbSubsToUpsert = new Set<SlitherEventSubscription>()
 
 	twitchSubs.forEach((twitchSub) => {
 		let channelId = ''
@@ -134,8 +136,8 @@ export async function initialize(): Promise<void> {
 	// For any required subs for active users that are still missing from the database, subscribe to the event.
 	// The database update will be handled by the /slither/event endpoint after a Twitch webhook callback 
 	// verification request.
-	const requiredSubs: Set<eventsubtypes.SlitherEventSubscription> = EvtSub.getAllRequiredSubscriptions(activeUserIds)
-	const registeredSubs: Set<eventsubtypes.SlitherEventSubscription> = await eventsubsql.getSubscriptionsForUsers(activeUserIds.concat(['.']))
+	const requiredSubs: Set<SlitherEventSubscription> = EvtSub.getAllRequiredSubscriptions(activeUserIds)
+	const registeredSubs: Set<SlitherEventSubscription> = await eventsubsql.getSubscriptionsForUsers(activeUserIds.concat(['.']))
 	
 	// Find the Set difference of Set<{ requiredSubs.channel_id, requiredSubs.type }> - Set<{ registeredSubs.channel_id, registeredSubs.type }>
 	requiredSubs.forEach(async (requiredSub) => {
@@ -214,7 +216,7 @@ export async function handleRevocation(req: express.Request, res: express.Respon
 	console.log(`Subscription revoked by Twitch! Reason: ${req.body.subscription.status}`)
 	console.log(`Full message body: ${JSON.stringify(req.body)}`)
 
-	await handleDisabledSub(req.body.subscription as eventsubtypes.TwitchEventNotification)
+	await handleDisabledSub(req.body.subscription as TwitchEventNotification)
 
 }
 
@@ -227,7 +229,7 @@ export async function handleUnexpectedMessage(req: express.Request, res: express
 }
 
 // Subscribe to User event if channelId is provided, otherwise subscribe to App event.
-export async function subToEvent(eventType: eventsubtypes.SubscriptionType, channelId: string): Promise<string | undefined> {
+export async function subToEvent(eventType: SubscriptionType, channelId: string): Promise<string | undefined> {
 
 	const appToken = await getValidatedAAT()
 	const reqHeaders = { 			
@@ -236,7 +238,7 @@ export async function subToEvent(eventType: eventsubtypes.SubscriptionType, chan
 			'Content-Type': 'application/json'
 	}
 
-	let reqBody: eventsubtypes.CreateSubscriptionRequestBody
+	let reqBody: CreateSubscriptionRequestBody
 	if(!EvtSub.isAppSubType(eventType) &&
 	   !EvtSub.isUserSubType(eventType)) {
 
@@ -276,7 +278,7 @@ export async function subToEvent(eventType: eventsubtypes.SubscriptionType, chan
 
 }
 
-export async function unsubFromEvent(subscription: eventsubtypes.TwitchEventNotification): Promise<boolean> {
+export async function unsubFromEvent(subscription: TwitchEventNotification): Promise<boolean> {
 
 	const appToken = await getValidatedAAT()
 
@@ -303,7 +305,7 @@ export async function unsubFromEvent(subscription: eventsubtypes.TwitchEventNoti
 
 }
 
-async function registerEventSub(requestBody: eventsubtypes.WebhookCallbackChallengeRequestBody): Promise<void> {
+async function registerEventSub(requestBody: WebhookCallbackChallengeRequestBody): Promise<void> {
 	
 	if(EvtSub.isAppSubType(requestBody.subscription.type)) {
 		const dbSub = {
@@ -339,20 +341,20 @@ async function registerEventSub(requestBody: eventsubtypes.WebhookCallbackChalle
 	}
 }
 
-async function deregisterEventSub(subscription: eventsubtypes.TwitchEventNotification): Promise<void> {
+async function deregisterEventSub(subscription: TwitchEventNotification): Promise<void> {
 
 		await eventsubsql.deleteEventSub(subscription.id)
 
 }
 
-async function handleDisabledSub(subscription: eventsubtypes.TwitchEventNotification): Promise<void> {
+async function handleDisabledSub(subscription: TwitchEventNotification): Promise<void> {
 
 	await unsubFromEvent(subscription)
 	await deregisterEventSub(subscription)
 
 }
 
-async function fetchAllSubs(): Promise<Set<eventsubtypes.TwitchEventNotification> | undefined> {
+async function fetchAllSubs(): Promise<Set<TwitchEventNotification> | undefined> {
 
 	const appToken = await getValidatedAAT()
 	if(!appToken) return undefined
@@ -367,7 +369,7 @@ async function fetchAllSubs(): Promise<Set<eventsubtypes.TwitchEventNotification
 	.then(async (res) => {
 
 		const resWasOk = res.ok
-		const resData = (await res.json()).data as eventsubtypes.TwitchEventNotification[]
+		const resData = (await res.json()).data as TwitchEventNotification[]
 		if(resWasOk) return new Set(resData)
 		return undefined
 

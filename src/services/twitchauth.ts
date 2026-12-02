@@ -9,16 +9,17 @@ import { twitchConfig, hostConfig } from '../config.js'
 
 import { fetchNewAAT, validateAAT } from './helpers/twitchauth.js'
 
-import authtypes from '../types/authtypes.js'
+import type { AAT, UAT, UATGrantRequest, UATRefreshRequest, UATRefreshResponse,  UATValidationResponse, UATValidationErrorResponse } from '../types/authtypes.js'
+import { isUATRefreshResponse, isUATValidationResponse, isUATValidationErrorResponse } from '../types/authtypes.js'
 
 import twitchauthsql from '../db/queries/twitchauth.js'
 
 const AUTH_STATES = new Set<string>()
 
-export async function getValidatedAAT(): Promise<authtypes.AAT | undefined> {
+export async function getValidatedAAT(): Promise<AAT | undefined> {
 
     // If valid app access token exists in db and can be validated, return it
-    const currentAAT: authtypes.AAT | undefined = await twitchauthsql.getAAT()
+    const currentAAT: AAT | undefined = await twitchauthsql.getAAT()
     if(currentAAT && await validateAAT(currentAAT)) return currentAAT
 
     // Otherwise, get a new app access token and immediately validate it, then update the DB
@@ -88,10 +89,10 @@ async function validateUATs(tokens: { channel_id: string, access_token: string, 
         )).then(async (res) => {
 
             const twitchResponse = await res.json()
-            if(authtypes.isUATValidationResponse(twitchResponse as authtypes.UATValidationResponse)) { 
+            if(isUATValidationResponse(twitchResponse as UATValidationResponse)) { 
                 return 
             }
-            else if(authtypes.isUATValidationErrorResponse(twitchResponse as authtypes.TokenValidationErrorResponse)) {
+            else if(isUATValidationErrorResponse(twitchResponse as UATValidationErrorResponse)) {
                 invalidTokens.push(token)
             }
             else {
@@ -110,7 +111,7 @@ async function refreshUATs(tokens: { channel_id: string, refresh_token: string }
 
     for(let token of tokens) {
 
-        const refreshRequestBody: authtypes.UATRefreshRequest = {
+        const refreshRequestBody: UATRefreshRequest = {
             client_id: twitchConfig.clientId,
             client_secret: twitchConfig.clientSecret,
             refresh_token: encodeURIComponent(token.refresh_token),
@@ -124,9 +125,9 @@ async function refreshUATs(tokens: { channel_id: string, refresh_token: string }
                                                                     body: new URLSearchParams(refreshRequestBody) }
         )).then(async (res) => {
 
-            const refreshedAccessToken: authtypes.UATRefreshResponse & { channel_id: string } = await res.json()
+            const refreshedAccessToken: UATRefreshResponse & { channel_id: string } = await res.json()
 
-            if(authtypes.isUATRefreshResponse(refreshedAccessToken)) refresh_results_arr.push({
+            if(isUATRefreshResponse(refreshedAccessToken)) refresh_results_arr.push({
                     channel_id: token.channel_id,
                     refresh_token: refreshedAccessToken.refresh_token,
                     scopes: JSON.stringify(refreshedAccessToken.scope),
@@ -157,9 +158,9 @@ async function clearUATs(channel_ids: string[] | string) {
 
 }
 
-export async function fetchUAT(code: string): Promise<authtypes.UAT> {
+export async function fetchUAT(code: string): Promise<UAT> {
 
-    const tokenRequest: authtypes.UATGrantRequest = {
+    const tokenRequest: UATGrantRequest = {
         client_id: `${twitchConfig.clientId}`,
         client_secret: `${twitchConfig.clientSecret}`,
         code: `${code}`,
@@ -176,7 +177,7 @@ export async function fetchUAT(code: string): Promise<authtypes.UAT> {
         body: new URLSearchParams(tokenRequest)
     })
 
-    return await twitchTokenResponse.json() as authtypes.UAT
+    return await twitchTokenResponse.json() as UAT
 }
 
 export async function validateUAT(access_token: string): Promise<string | undefined> {
@@ -200,7 +201,7 @@ export async function validateUAT(access_token: string): Promise<string | undefi
 
 }
 
-export async function registerTwitchUser(twitchTokenData: authtypes.UAT, userID: string, obtainmentTimestamp: number): Promise<InsertResult[] | void> {
+export async function registerTwitchUser(twitchTokenData: UAT, userID: string, obtainmentTimestamp: number): Promise<InsertResult[] | void> {
 
     // If the user already has a twitch access / refresh token recorded in our database, send a revocation request to Twitch
     const oldAccessToken = await twitchauthsql.getUATForUser(userID)
