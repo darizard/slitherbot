@@ -35,7 +35,7 @@ export async function fetchNewAAT(): Promise<AAT | undefined> {
 /**
  * Sends a GET request containing Slither's App Access Token in the Authorization header to
  * https://id.twitch.tv/oauth2/validate.
- * @returns {Promise<authtypes.AAT>|undefined} ValidatedApp Access Token object if 
+ * @returns {Promise<AAT>|undefined} ValidatedApp Access Token object if 
  * successful, otherwise undefined
  */
 export async function validateAAT(appToken: AAT): Promise<AAT | undefined> {
