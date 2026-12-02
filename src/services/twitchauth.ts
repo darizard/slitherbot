@@ -3,70 +3,35 @@
  **********************************************************************************************************************/
 
 import { Insertable, InsertResult } from 'kysely'
-import { DB } from "kysely-codegen"
-import twitchsql from '../db/queries/twitchauth.js'
-import { twitchConfig, hostConfig } from "../config.js"
+import { DB } from 'kysely-codegen'
+
+import { twitchConfig, hostConfig } from '../config.js'
+
+import { fetchNewAAT, validateAAT } from './helpers/twitchauth.js'
+
 import authtypes from '../types/authtypes.js'
+
+import twitchauthsql from '../db/queries/twitchauth.js'
 
 const AUTH_STATES = new Set<string>()
 
-export async function getValidatedAppAccessToken(): Promise<string | undefined> {
+export async function getValidatedAAT(): Promise<authtypes.AAT | undefined> {
 
     // If valid app access token exists in db and can be validated, return it
-    let appToken: string | undefined = await twitchsql.getSlitherAppToken()
-    if(appToken && await validateAppAccessToken(appToken)) return appToken
+    const currentAAT: authtypes.AAT | undefined = await twitchauthsql.getAAT()
+    if(currentAAT && await validateAAT(currentAAT)) return currentAAT
 
-    // Otherwise, get a new app access token and immediately validate it, then return it
-    appToken = await obtainNewAppAccessToken()
-    appToken = await validateAppAccessToken(appToken)
-    if(appToken) return appToken
+    // Otherwise, get a new app access token and immediately validate it, then update the DB
+    // with the new app token. Return the App Access Token object.
+    const newAAT = await fetchNewAAT()
+    if(!newAAT) return undefined
 
-    // Something went wrong...
-    console.log(`Unable to get an app token. Investigate.`)
-    return undefined
+    // TODO: Test App Access Token validation and ensure Twitch is returning a response with null values
+    // in user_id, scopes, and login fields instead of just omitting them, and write validateAAT() accordingly
+    if(!await validateAAT(newAAT)) return undefined
 
-}
-
-async function obtainNewAppAccessToken(): Promise<string | undefined> {
-
-    const appToken = await fetch(`https://id.twitch.tv/oauth2/token`, {
-        method: 'POST',
-        body: new URLSearchParams({ client_id: twitchConfig.clientId,
-                                    client_secret: twitchConfig.clientSecret,
-                                    grant_type: 'client_credentials'})
-    }).then(async (res) => {
-
-        if(!res.ok) return undefined
-        return await res.json()
-        
-    })
-
-    const tokenUpdateResult = await twitchsql.updateSlitherAppToken(appToken)
-    if(tokenUpdateResult.numChangedRows && tokenUpdateResult.numChangedRows > 0n) return appToken?.access_token
-    return
-
-}
-
-async function validateAppAccessToken(appToken: string | undefined): Promise<string | undefined> {
-
-    const appTokenInfo = await fetch(new Request(`https://id.twitch.tv/oauth2/validate`, { method: 'GET',
-                                                                                        headers: {
-                                                                                            Authorization: `OAuth ${appToken}`
-                                                                                        }
-    })).then(async (res) => {
-
-        const validationResponse = await res.json()
-        if(res.ok) return validationResponse as authtypes.TwitchAuthAppTokenValidationResponse
-        console.log(`Validation response not ok: ${JSON.stringify(validationResponse)}`)
-        return validationResponse as authtypes.TwitchAuthTokenValidationErrorResponse
-
-    })
-
-    if(authtypes.isTwitchAuthAppTokenValidationResponse(appTokenInfo)) return appToken
-    if(authtypes.isTwitchAuthTokenValidationErrorResponse(appTokenInfo)) return
-
-    // TODO: Logging pass
-    console.log(`Unexpected response received from Twitch Auth Token Validation endpoint: ${JSON.stringify(appTokenInfo)}`)
+    const tokenUpdateResult = await twitchauthsql.updateAAT(newAAT)
+    if(tokenUpdateResult.numChangedRows && tokenUpdateResult.numChangedRows > 0n) return newAAT
 
 }
 
@@ -76,14 +41,14 @@ async function validateAppAccessToken(appToken: string | undefined): Promise<str
 *  password (https://dev.twitch.tv/docs/authentication/refresh-tokens/#can-a-refresh-token-become-invalid).
 *  We will maintain the user in the database but clear any token data they have.
 */
-export async function validateAndRefreshUserAccessTokens(tokens: string | string[] | null = null): Promise<void> {
+export async function initOAuthUATs(tokens: string | string[] | null = null): Promise<void> {
 
     // If tokens is null, validate all tokens. Otherwise validate the token(s) provided.
-    const tokensToValidate = tokens === null ? await twitchsql.getAllAccessTokens() : await twitchsql.getAccessTokens(tokens)
+    const tokensToValidate = tokens === null ? await twitchauthsql.getAllUATs() : await twitchauthsql.getUATs(tokens)
 
     // Internal helper/organization functions defined within this one
-    const invalidAccessTokens = await validateUserAccessTokens(tokensToValidate)
-    const refreshTokenResults = await refreshUserAccessTokens(invalidAccessTokens)
+    const invalidAccessTokens = await validateUATs(tokensToValidate)
+    const refreshTokenResults = await refreshUATs(invalidAccessTokens)
 
     const tokensToUpsert: Insertable<DB['Users']>[] = []
     const channelIDsToClear: string[] = []
@@ -99,28 +64,34 @@ export async function validateAndRefreshUserAccessTokens(tokens: string | string
                              : channelIDsToClear.push(refresh_result.channel_id)
     }
 
-    if(tokensToUpsert.length > 0) await twitchsql.upsertUsers(tokensToUpsert)
-    if(channelIDsToClear.length > 0) await clearUserAccessTokens(channelIDsToClear)
+    if(tokensToUpsert.length > 0) await twitchauthsql.upsertUsers(tokensToUpsert)
+    if(channelIDsToClear.length > 0) await clearUATs(channelIDsToClear)
 
 }
+
+
 
 // ******************************HELPER FUNCTIONS INTERNAL TO OVERALL VALIDATION AND REFRESH******************************
 // Validates the provided User Access Token(s) with the Twitch API /oauth/validate endpoint. Any tokens that Twitch returns
 // as _invalid) are returned in an array containing objects of type:
 //                              { channel_id: string, access_token: string, refresh_token: string }
-async function validateUserAccessTokens(tokens: { channel_id: string, access_token: string, refresh_token: string}[]): Promise<{ channel_id: string, access_token: string, refresh_token: string}[]> {
+async function validateUATs(tokens: { channel_id: string, access_token: string, refresh_token: string}[]): Promise<{ channel_id: string, access_token: string, refresh_token: string}[]> {
         const invalidTokens: { channel_id: string, access_token: string, refresh_token: string }[] = []
 
     for(let token of tokens) {
-        await fetch(new Request(`https://id.twitch.tv/oauth2/validate`, { method: 'GET',
-                                                                        headers: { Authorization: `OAuth ${token.access_token}` } }
+        // Token validation documentation:
+        // https://dev.twitch.tv/docs/authentication/validate-tokens/
+        await fetch(new Request(`https://id.twitch.tv/oauth2/validate`, 
+                                { method: 'GET',
+                                    headers: { Authorization: `OAuth ${token.access_token}` } 
+                                }
         )).then(async (res) => {
 
             const twitchResponse = await res.json()
-            if(authtypes.isTwitchAuthUserTokenValidationResponse(twitchResponse as authtypes.TwitchAuthUserTokenValidationResponse)) { 
+            if(authtypes.isUATValidationResponse(twitchResponse as authtypes.UATValidationResponse)) { 
                 return 
             }
-            else if(authtypes.isTwitchAuthTokenValidationErrorResponse(twitchResponse as authtypes.TwitchAuthTokenValidationErrorResponse)) {
+            else if(authtypes.isUATValidationErrorResponse(twitchResponse as authtypes.TokenValidationErrorResponse)) {
                 invalidTokens.push(token)
             }
             else {
@@ -133,27 +104,29 @@ async function validateUserAccessTokens(tokens: { channel_id: string, access_tok
     return invalidTokens
 }
 
-async function refreshUserAccessTokens(tokens: { channel_id: string, refresh_token: string }[]): Promise<({ valid: boolean } & Insertable<DB['Users']>)[]> {
+async function refreshUATs(tokens: { channel_id: string, refresh_token: string }[]): Promise<({ valid: boolean } & Insertable<DB['Users']>)[]> {
 
     const refresh_results_arr: ({ valid: boolean } & Insertable<DB['Users']>)[] = []
 
     for(let token of tokens) {
 
-        const refreshRequestBody: authtypes.TwitchRefreshUserTokenRequest = {
+        const refreshRequestBody: authtypes.UATRefreshRequest = {
             client_id: twitchConfig.clientId,
             client_secret: twitchConfig.clientSecret,
             refresh_token: encodeURIComponent(token.refresh_token),
             grant_type: 'refresh_token'
         }
 
+        // Refreshing Access Tokens documentation at:
+        // https://dev.twitch.tv/docs/authentication/refresh-tokens/
         await fetch(new Request(`https://id.twitch.tv/oauth2/token`, { method: 'POST',
                                                                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                                                                     body: new URLSearchParams(refreshRequestBody) }
         )).then(async (res) => {
 
-            const refreshedAccessToken: authtypes.TwitchRefreshUserTokenResponse & { channel_id: string } = await res.json()
+            const refreshedAccessToken: authtypes.UATRefreshResponse & { channel_id: string } = await res.json()
 
-            if(authtypes.isTwitchRefreshUserTokenResponse(refreshedAccessToken)) refresh_results_arr.push({
+            if(authtypes.isUATRefreshResponse(refreshedAccessToken)) refresh_results_arr.push({
                     channel_id: token.channel_id,
                     refresh_token: refreshedAccessToken.refresh_token,
                     scopes: JSON.stringify(refreshedAccessToken.scope),
@@ -176,17 +149,17 @@ async function refreshUserAccessTokens(tokens: { channel_id: string, refresh_tok
 }
 
 // For a given channel ID or array of channel IDs, clear out all Twitch token data from the database
-async function clearUserAccessTokens(channel_ids: string[] | string) {
+async function clearUATs(channel_ids: string[] | string) {
 
-    const updateResults = await twitchsql.clearAccessTokensForUser(typeof channel_ids === 'string' ? [channel_ids] : channel_ids)
+    const updateResults = await twitchauthsql.clearUATsForUser(typeof channel_ids === 'string' ? [channel_ids] : channel_ids)
     console.log(`Invalidated Twitch token data for users: ${typeof channel_ids === 'string' ? channel_ids : JSON.stringify(channel_ids)}`)
     return updateResults
 
 }
 
-export async function fetchTwitchUAT(code: string): Promise<authtypes.TwitchAuthUserToken> {
+export async function fetchUAT(code: string): Promise<authtypes.UAT> {
 
-    const tokenRequest: authtypes.TwitchAuthUserTokenRequest = {
+    const tokenRequest: authtypes.UATGrantRequest = {
         client_id: `${twitchConfig.clientId}`,
         client_secret: `${twitchConfig.clientSecret}`,
         code: `${code}`,
@@ -194,20 +167,26 @@ export async function fetchTwitchUAT(code: string): Promise<authtypes.TwitchAuth
         redirect_uri: `https://${hostConfig.hostName}/slither/auth/oauth`
     }
 
+    // Authorization Code grant flow. Send request only after response received from
+    // https://id.twitch.tv/oauth2/authorize containing authorization code
+    // Documentation for Authorization Code grant flow:
+    // https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#authorization-code-grant-flow
     const twitchTokenResponse = await fetch(`https://id.twitch.tv/oauth2/token`, {
         method: 'POST',
         body: new URLSearchParams(tokenRequest)
     })
 
-    return await twitchTokenResponse.json() as authtypes.TwitchAuthUserToken
+    return await twitchTokenResponse.json() as authtypes.UAT
 }
 
-export async function validateTwitchUAT(access_token: string): Promise<string | undefined> {
+export async function validateUAT(access_token: string): Promise<string | undefined> {
 
+    // Token validation documentation:
+    // https://dev.twitch.tv/docs/authentication/validate-tokens/
     return await fetch(`https://id.twitch.tv/oauth2/validate`,
-                                { method: 'GET',
-                                  headers: 
-                                    { Authorization: `OAuth ${access_token}` } }
+                        { method: 'GET',
+                            headers: { Authorization: `OAuth ${access_token}` } 
+                        }
     ).then(async (res) => {
 
         return (await res.json()).user_id as string
@@ -221,10 +200,10 @@ export async function validateTwitchUAT(access_token: string): Promise<string | 
 
 }
 
-export async function registerTwitchUser(twitchTokenData: authtypes.TwitchAuthUserToken, userID: string, obtainmentTimestamp: number): Promise<InsertResult[] | void> {
+export async function registerTwitchUser(twitchTokenData: authtypes.UAT, userID: string, obtainmentTimestamp: number): Promise<InsertResult[] | void> {
 
     // If the user already has a twitch access / refresh token recorded in our database, send a revocation request to Twitch
-    const oldAccessToken = await twitchsql.getAccessTokenForUser(userID)
+    const oldAccessToken = await twitchauthsql.getUATForUser(userID)
     if(oldAccessToken) {
 
         await fetch(`https://id.twitch.tv/oauth2/revoke`, {
@@ -240,7 +219,7 @@ export async function registerTwitchUser(twitchTokenData: authtypes.TwitchAuthUs
 
     }
 
-    return await twitchsql.upsertUsers({
+    return await twitchauthsql.upsertUsers({
 
         channel_id: userID,
         expires_in: twitchTokenData.expires_in,

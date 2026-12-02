@@ -2,21 +2,34 @@ import { Selectable, Insertable, sql, UpdateResult } from 'kysely'
 import { DB } from 'kysely-codegen'
 import { db } from '../database.js'
 import { jsonArrayFrom } from 'kysely/helpers/mysql'
-import { TwitchAuthAppToken } from '../../types/authtypes.js'
+import { AAT } from '../../types/authtypes.js'
 
 /************************************
  * Twitch-Auth-Related database queries
  ************************************/
 
-export async function getSlitherAppToken(): Promise<string | undefined> {
+export async function getAAT(): Promise<AAT | undefined> {
 
-    return (await db.selectFrom('AppInfo')
-        .select('app_access_token')
-        .executeTakeFirst())?.app_access_token
+    try {
+        const dbResult = await db.selectFrom('AppInfo')
+            .selectAll()
+            .executeTakeFirst()
+
+        return { 
+            access_token: dbResult?.app_access_token ?? '', 
+            expires_in: dbResult?.expires_in ?? -1, 
+            obtainment_timestamp: dbResult?.obtainment_timestamp?? -1,
+            token_type: `bearer`
+        }
+        
+    } catch(err) {
+        console.error(`Error retrieving App Access Token from DB: ${err}`)
+        return undefined
+    }
 
 }
 
-export async function updateSlitherAppToken(token: TwitchAuthAppToken): Promise<UpdateResult> {
+export async function updateAAT(token: AAT): Promise<UpdateResult> {
 
     return await db.updateTable('AppInfo')
         .set({ app_access_token: token.access_token,
@@ -54,7 +67,7 @@ export async function getActiveChannels(): Promise<string[]> {
     return strArr
 }
 
-export async function getAccessTokens(tokens: string[] | string): Promise<Pick<Selectable<DB['Users']>, 'channel_id' | 'access_token' | 'refresh_token'>[]> {
+export async function getUATs(tokens: string[] | string): Promise<Pick<Selectable<DB['Users']>, 'channel_id' | 'access_token' | 'refresh_token'>[]> {
 
     const tokensArr = typeof tokens === 'string' ? [tokens] : tokens
 
@@ -67,7 +80,7 @@ export async function getAccessTokens(tokens: string[] | string): Promise<Pick<S
 
 }
 
-export async function getAllAccessTokens(): Promise<Pick<Selectable<DB['Users']>, 'channel_id' | 'access_token' | 'refresh_token'>[]> {
+export async function getAllUATs(): Promise<Pick<Selectable<DB['Users']>, 'channel_id' | 'access_token' | 'refresh_token'>[]> {
 
     return await db.selectFrom('Users')
         .select('channel_id')
@@ -78,7 +91,7 @@ export async function getAllAccessTokens(): Promise<Pick<Selectable<DB['Users']>
 
 }
 
-export async function getAccessTokenForUser(userId: string): Promise<string | undefined> {
+export async function getUATForUser(userId: string): Promise<string | undefined> {
 
     return (await db.selectFrom('Users')
         .select('access_token')
@@ -87,7 +100,7 @@ export async function getAccessTokenForUser(userId: string): Promise<string | un
 
 }
 
-export async function clearAccessTokensForUser(channelIds: string[] | string) {
+export async function clearUATsForUser(channelIds: string[] | string) {
 
     return await db.updateTable('Users')
         .set({

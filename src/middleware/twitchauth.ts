@@ -3,13 +3,13 @@ import { RequestHandler } from 'express'
 import { deleteAuthState } from '../services/twitchauth.js'
 
 // Internal TS types and runtime type guards
-import { isTwitchAuthCode, isTwitchAuthError  } from '../types/authtypes.js'
+import { isTwitchAuthCode, isAuthError  } from '../types/authtypes.js'
 
 export const verifyTwitchOAuth: RequestHandler = (req, res, next) => {
     
         if(typeof req.query['state'] !== 'string') {
             console.error(`Request received at GET /auth/oauth with invalid state param type`)
-        } else if(isTwitchAuthError(req.query)) {
+        } else if(isAuthError(req.query)) {
             console.error(`OAuth Error received from Twitch: ${JSON.stringify(req.query)}`)
         } else if(!isTwitchAuthCode(req.query)) {
             console.error(`Received a call to GET /slither/oauth that was neither an error nor an auth code. Query: ${JSON.stringify(req.query)}`)
