@@ -11,7 +11,7 @@ import { appConfig } from '../config.js'
 import { createAlertsToken } from './eventalertsclient.js'
 import { subToEvent } from './eventsubclient.js'
 import { getSecret } from './secrets.js'
-import { fetchTwitchUAT, registerTwitchUser, validateTwitchUAT } from './twitchauth.js'
+import { fetchUAT, registerTwitchUser, validateUAT } from './twitchauth.js'
 
 import { SlitherEventSub } from '../classes/eventsub.js'
 
@@ -25,11 +25,11 @@ export async function setupNewSlitherUser(twitchAuthCode: string): Promise<strin
     // We have received an Authorization Code from Twitch that we can use to obtain a User Access Token for a user wanting to use
     // SlitherBot. We can send our response to Twitch. POST the auth code to https://id.twitch.tv/oauth2/token with query params:
     // { client_id, client_secret, code, grant_type, redirect_uri }
-    const twitchTokenData = await fetchTwitchUAT(twitchAuthCode)
+    const twitchTokenData = await fetchUAT(twitchAuthCode)
     const obtainmentTimestamp = Date.now()
 
     // Immediately validate the access token to get the userID from Twitch
-    const twitchId = await validateTwitchUAT(twitchTokenData.access_token)
+    const twitchId = await validateUAT(twitchTokenData.access_token)
     if(!twitchId) return undefined
     
     // Store Twitch access tokens in the database. This function will print a log message to the console in case of a DB error.

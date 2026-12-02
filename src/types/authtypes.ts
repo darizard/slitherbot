@@ -7,14 +7,16 @@ export type SlitherAuthenticatedRequest = Request & {
 
 export type SlitherTokenType = 'access' | 'refresh' | 'alerts'
 
-export type TwitchAuthAppTokenValidationResponse = {
+export type AATValidationResponse = {
     client_id: string
+    login: null
     scopes: null
+    user_id: null
     expires_in: number
 }
 
 // When validating an app access token, Twitch returns { client_id: string, scopes: null, expires_in: number } in the response body
-export function isTwitchAuthAppTokenValidationResponse(obj: unknown): obj is TwitchAuthAppTokenValidationResponse {
+export function isAATValidationResponse(obj: unknown): obj is AATValidationResponse {
     return (
         typeof obj === 'object' && obj !== null
         && 'client_id' in obj && typeof obj.client_id === 'string'
@@ -23,7 +25,10 @@ export function isTwitchAuthAppTokenValidationResponse(obj: unknown): obj is Twi
     )
 }
 
-export type TwitchAuthUserTokenValidationResponse = {
+export type AATValidationErrorResponse = TokenValidationErrorResponse
+export const isAATValidationErrorResponse = isTokenValidationErrorResponse
+
+export type UATValidationResponse = {
     client_id: string
     login: string
     user_id: string
@@ -31,7 +36,7 @@ export type TwitchAuthUserTokenValidationResponse = {
     scopes: string[]
 }
 
-export function isTwitchAuthUserTokenValidationResponse(obj: unknown): obj is TwitchAuthUserTokenValidationResponse {
+export function isUATValidationResponse(obj: unknown): obj is UATValidationResponse {
     return (
         typeof obj === 'object' && obj !== null
         && 'client_id' in obj && typeof obj.client_id === 'string'
@@ -43,12 +48,15 @@ export function isTwitchAuthUserTokenValidationResponse(obj: unknown): obj is Tw
     )
 }
 
-export type TwitchAuthTokenValidationErrorResponse = {
+export type UATValidationErrorResponse = TokenValidationErrorResponse
+export const isUATValidationErrorResponse = isTokenValidationErrorResponse
+
+export type TokenValidationErrorResponse = {
     status: 401,
     message: string
 }
 
-export function isTwitchAuthTokenValidationErrorResponse(obj: unknown): obj is TwitchAuthTokenValidationErrorResponse {
+export function isTokenValidationErrorResponse(obj: unknown): obj is TokenValidationErrorResponse {
     return (
         typeof obj === 'object' && obj != null
         && 'message' in obj && typeof obj.message === 'string' 
@@ -57,7 +65,7 @@ export function isTwitchAuthTokenValidationErrorResponse(obj: unknown): obj is T
     )
 }
 
-export type TwitchAuthUserTokenRequest = {
+export type UATGrantRequest = {
     client_id: string
     client_secret: string
     code: string
@@ -65,7 +73,7 @@ export type TwitchAuthUserTokenRequest = {
     redirect_uri: string
 }
 
-export function isTwitchAuthUserTokenRequest(obj: unknown): obj is TwitchAuthUserTokenRequest {
+export function isUATGrantRequest(obj: unknown): obj is UATGrantRequest {
     return (
         typeof obj === 'object' && obj !== null
         && 'client_id' in obj && typeof obj.client_id === 'string'
@@ -76,14 +84,14 @@ export function isTwitchAuthUserTokenRequest(obj: unknown): obj is TwitchAuthUse
     )
 }
 
-export type TwitchRefreshUserTokenRequest = {
+export type UATRefreshRequest = {
     client_id: string
     client_secret: string
     grant_type: 'refresh_token'
     refresh_token: string
 }
 
-export function isTwitchRefreshUserTokenRequest(obj: unknown): obj is TwitchRefreshUserTokenRequest {
+export function isUATRefreshRequest(obj: unknown): obj is UATRefreshRequest {
     return (
         typeof obj === 'object' && obj !== null
         && 'client_id' in obj && typeof obj.client_id === 'string'
@@ -93,7 +101,7 @@ export function isTwitchRefreshUserTokenRequest(obj: unknown): obj is TwitchRefr
     )
 }
 
-export type TwitchRefreshUserTokenResponse = {
+export type UATRefreshResponse = {
     access_token: string
     refresh_token: string
     scope: string[]
@@ -101,7 +109,7 @@ export type TwitchRefreshUserTokenResponse = {
     expires_in: number | undefined
 }
 
-export function isTwitchRefreshUserTokenResponse(obj: unknown): obj is TwitchRefreshUserTokenResponse {
+export function isUATRefreshResponse(obj: unknown): obj is UATRefreshResponse {
     return (
         typeof obj === 'object' && obj !== null
         && 'access_token' in obj && typeof obj.access_token === 'string'
@@ -112,13 +120,13 @@ export function isTwitchRefreshUserTokenResponse(obj: unknown): obj is TwitchRef
     )
 }
 
-export type TwitchAuthCode = {
+export type AuthCode = {
     code: string
     scope: string
     state?: string
 }
 
-export function isTwitchAuthCode(obj: unknown): obj is TwitchAuthCode {
+export function isTwitchAuthCode(obj: unknown): obj is AuthCode {
     return (
         typeof obj === 'object' && obj !== null
         && 'code' in obj && typeof obj.code === 'string'
@@ -127,24 +135,26 @@ export function isTwitchAuthCode(obj: unknown): obj is TwitchAuthCode {
     )
 }
 
-export type TwitchAuthAppToken = {
+export type AAT = {
     access_token: string
     expires_in: number
+    obtainment_timestamp: number
     token_type: 'bearer'
 }
 
-export function isTwitchAuthAppToken(obj: unknown): obj is TwitchAuthAppToken {
+export function isAAT(obj: unknown): obj is AAT {
     if(!obj) return false
     
     return (
         typeof obj === 'object' && obj !== null
         && 'access_token' in obj && typeof obj.access_token === 'string'
         && 'expires_in' in obj && typeof obj.expires_in === 'number'
+        && 'obtainment_timestamp' in obj && typeof obj.obtainment_timestamp === 'number'
         && 'token_type' in obj && obj.token_type === 'bearer'
     )    
 }
 
-export type TwitchAuthUserToken = {
+export type UAT = {
     access_token: string
     expires_in: number
     refresh_token: string
@@ -152,7 +162,7 @@ export type TwitchAuthUserToken = {
     token_type: 'bearer'
 }
 
-export function isTwitchAuthUserToken(obj: unknown): obj is TwitchAuthUserToken {
+export function isUAT(obj: unknown): obj is UAT {
     return (
         typeof obj === 'object' && obj !== null
         && 'access_token' in obj && typeof obj.access_token === 'string'
@@ -163,13 +173,13 @@ export function isTwitchAuthUserToken(obj: unknown): obj is TwitchAuthUserToken 
     )
 }
 
-export type TwitchAuthError = {
+export type AuthError = {
     error: string
     error_description: string
     state?: string
 }
 
-export function isTwitchAuthError(obj: unknown): obj is TwitchAuthError {
+export function isAuthError(obj: unknown): obj is AuthError {
     return (
         typeof obj === 'object' && obj !== null
         && 'error' in obj && typeof obj.error === 'string'
@@ -178,7 +188,7 @@ export function isTwitchAuthError(obj: unknown): obj is TwitchAuthError {
     )
 }
 
-export type AlertsWebSocketAuthInfo = {
+export type AlertsWSAuthInfo = {
 
     userId: string,
     alertsJwt: string

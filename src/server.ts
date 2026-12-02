@@ -7,7 +7,7 @@ import app from './app.js'
 import eventalertsclient from './services/eventalertsclient.js'
 import eventsubclient from './services/eventsubclient.js'
 import wsserver from './services/wsserver.js'
-import { validateAndRefreshUserAccessTokens } from './services/twitchauth.js'
+import { initOAuthUATs } from './services/twitchauth.js'
 
 // credentials (need SQL and SSL here)
 import { sslConfig } from './config.js'
@@ -27,16 +27,16 @@ wsserver.init(httpServer)
 // Listen!
 httpServer.listen(8080, async () => {
 
-	await runServices()
+	await runStartup()
 	console.log('HTTPS Server running on port 8080')
 
 })
 
-async function runServices() {
+async function runStartup() {
 
-	await validateAndRefreshUserAccessTokens()
+	await initOAuthUATs()
 	setInterval(() => {
-		validateAndRefreshUserAccessTokens()
+		initOAuthUATs()
 	}, 60 * 60 * 1000) // Validate tokens every hour
 	await eventsubclient.initialize()
 	await eventalertsclient.initialize()

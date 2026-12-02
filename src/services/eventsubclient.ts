@@ -15,7 +15,7 @@
 import express from 'express'
 
 // internal app imports
-import { getValidatedAppAccessToken } from './twitchauth.js'
+import { getValidatedAAT } from './twitchauth.js'
 import { twitchConfig } from '../config.js'
 import eventsubtypes from '../types/eventsubtypes.js'
 
@@ -31,7 +31,7 @@ import { SlitherEventSub as EvtSub } from '../classes/eventsub.js'
 // types
 import type slitherwstypes from '../types/slitherwstypes.js'
 
-// removed imports - reminder to implement these more completely in other apps on the server
+// TODO: removed imports - reminder to implement these more completely in other apps on the server
 // import { setMic1Mute as setMuteOBS } from './obsclient.js'
 // import { setDariMicMute as setMuteDiscord } from './discordclient.js'
 
@@ -41,14 +41,14 @@ export * as default from './eventsubclient.js'
 //		 Also brainstorm / research best practices for this kind of scenario.
 
 /*************************************************************************
- * Establishes a Twitch App Access Token for SlitherBot and maintains EventSub
+ * Establishes/validates a Twitch OAuth App Access Token and maintains EventSub
  * Subscriptions. The server must ensure all App and User Access Tokens are 
  * validated and updated in the database before calling this message.
  *************************************************************************/
 export async function initialize(): Promise<void> {
 
 	// Validates App Access Token in DB, then obtains and immediately validates a new one if necessary
-	const appToken = await getValidatedAppAccessToken()
+	const appToken = await getValidatedAAT()
 	if(!appToken) {
 		console.error(`Failed to obtain an app access token on initial connection. Unable to manage EventSub subscriptions.`)
 		return
@@ -229,7 +229,7 @@ export async function handleUnexpectedMessage(req: express.Request, res: express
 // Subscribe to User event if channelId is provided, otherwise subscribe to App event.
 export async function subToEvent(eventType: eventsubtypes.SubscriptionType, channelId: string): Promise<string | undefined> {
 
-	const appToken = await getValidatedAppAccessToken()
+	const appToken = await getValidatedAAT()
 	const reqHeaders = { 			
 			'Authorization': `Bearer ${appToken}`,
 			'Client-Id': twitchConfig.clientId,
@@ -278,7 +278,7 @@ export async function subToEvent(eventType: eventsubtypes.SubscriptionType, chan
 
 export async function unsubFromEvent(subscription: eventsubtypes.TwitchEventNotification): Promise<boolean> {
 
-	const appToken = await getValidatedAppAccessToken()
+	const appToken = await getValidatedAAT()
 
 	return await fetch(`https://api.twitch.tv/helix/eventsub/subscriptions?id=${subscription.id}`, { method: 'DELETE',
 																									 headers: {
@@ -354,12 +354,13 @@ async function handleDisabledSub(subscription: eventsubtypes.TwitchEventNotifica
 
 async function fetchAllSubs(): Promise<Set<eventsubtypes.TwitchEventNotification> | undefined> {
 
-	const appToken = await getValidatedAppAccessToken()
+	const appToken = await getValidatedAAT()
+	if(!appToken) return undefined
 
 	// A set containing all of the Subscription data objects Twitch has for Slither's app token
 	const subsFromTwitch = await fetch(`https://api.twitch.tv/helix/eventsub/subscriptions`, { method: 'GET',
 																		headers: {
-																			Authorization: `Bearer ${appToken}`,
+																			Authorization: `Bearer ${appToken.access_token}`,
 																			'Client-Id': twitchConfig.clientId
 																		}
 																	})
