@@ -67,17 +67,22 @@ export async function getActiveChannels(): Promise<string[]> {
     return strArr
 }
 
-export async function getUATs(tokens: string[] | string): Promise<Pick<Selectable<DB['Users']>, 'channel_id' | 'access_token' | 'refresh_token'>[]> {
+export async function getUserOAuthChannelTokens(tokens?: string[] | string): Promise<Pick<Selectable<DB['Users']>, 'access_token' | 'refresh_token' | 'channel_id'>[]> {
 
-    const tokensArr = typeof tokens === 'string' ? [tokens] : tokens
-
-    return await db.selectFrom('Users')
+    let UATquery = db.selectFrom('Users')
         .select('channel_id')
         .select('access_token')
         .select('refresh_token')
-        .where('access_token', 'in', tokensArr)
-        .execute()
-
+        
+    if(Array.isArray(tokens)) {
+        UATquery = UATquery.where('access_token', 'in', tokens)
+    } else if (typeof tokens === 'string') {
+        UATquery = UATquery.where('access_token', '=', tokens)
+    } else {
+        UATquery = UATquery.where('access_token', '!=', '')
+    }
+        
+    return await UATquery.execute()
 }
 
 export async function getAllUATs(): Promise<Pick<Selectable<DB['Users']>, 'channel_id' | 'access_token' | 'refresh_token'>[]> {
@@ -100,7 +105,9 @@ export async function getUATForUser(userId: string): Promise<string | undefined>
 
 }
 
-export async function clearUATsForUser(channelIds: string[] | string) {
+export async function clearUATs(channelIds: string[] | string) {
+
+    channelIds = Array.isArray(channelIds) ? channelIds : [channelIds]
 
     return await db.updateTable('Users')
         .set({

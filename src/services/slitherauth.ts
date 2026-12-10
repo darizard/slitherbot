@@ -11,11 +11,13 @@ import { appConfig } from '../config.js'
 import { createAlertsToken } from './eventalertsclient.js'
 import { subToEvent } from './eventsubclient.js'
 import { getSecret } from './secrets.js'
-import { fetchUAT, registerTwitchUser, validateUAT } from './twitchauth.js'
+import { fetchUAT, registerTwitchUser } from './twitchauth.js'
+import { validateUAT } from './helpers/twitchauth.js'
 
 import { SlitherEventSub } from '../classes/eventsub.js'
 
 import type { SlitherTokenType } from '../types/authtypes.js'
+import { isUATValidationErrorResponse } from '../types/authtypes.js'
 
 import slitherauthsql from '../db/queries/slitherauth.js'
 import eventsubsql from '../db/queries/eventsub.js'
@@ -26,11 +28,13 @@ export async function setupNewSlitherUser(twitchAuthCode: string): Promise<strin
     // SlitherBot. We can send our response to Twitch. POST the auth code to https://id.twitch.tv/oauth2/token with query params:
     // { client_id, client_secret, code, grant_type, redirect_uri }
     const twitchTokenData = await fetchUAT(twitchAuthCode)
+    if(!twitchTokenData) return undefined
     const obtainmentTimestamp = Date.now()
 
     // Immediately validate the access token to get the userID from Twitch
-    const twitchId = await validateUAT(twitchTokenData.access_token)
-    if(!twitchId) return undefined
+    const validationResponse = await validateUAT(twitchTokenData.access_token)
+    if(!validationResponse || isUATValidationErrorResponse(validationResponse)) return undefined
+    const twitchId = validationResponse.user_id
     
     // Store Twitch access tokens in the database. This function will print a log message to the console in case of a DB error.
     // Also if we already have an old user access token, be a good client and send a revocation request to Twitch

@@ -1,11 +1,17 @@
 import { twitchConfig } from '../../config.js'
 
-import type { AAT, AATValidationResponse, AATValidationErrorResponse } from '../../types/authtypes.js'
-import { isAAT, isAATValidationResponse, isAATValidationErrorResponse } from '../../types/authtypes.js'
+import type { AAT, AATValidationSuccessResponse, AATValidationErrorResponse, 
+              UAT, UATValidationSuccessResponse, UATValidationErrorResponse,
+              UATRefreshRequest, UATRefreshErrorResponse,
+              TokenValidationSuccessResponse, TokenValidationErrorResponse } from '../../types/authtypes.js'
+import { isTokenValidationResponse, isTokenValidationErrorResponse,
+         isAAT, isAATValidationSuccessResponse, isAATValidationErrorResponse,
+         isUATValidationSuccessResponse, isUATValidationErrorResponse,
+        isUATRefreshSuccessResponse, isUATRefreshErrorResponse } from '../../types/authtypes.js'
 
 /**
- * Sends a POST request containing the Twitch OAuth2 client ID and client secret 
- * to https://id.twitch.tv/oauth2/token.
+ * Obtain new App Access Token for Slither. Sends a POST request containing the
+ * Twitch OAuth2 client ID and client secret to POST https://id.twitch.tv/oauth2/token.
  * @returns {Promise<AAT|undefined>} App Access Token object if successful,
  * otherwise undefined
  */
@@ -23,42 +29,124 @@ export async function fetchNewAAT(): Promise<AAT | undefined> {
         if(!res.ok) return undefined
         
         const resJson: AAT = await res.json()
+        resJson.obtainment_timestamp = Date.now() / 1000
         if(!isAAT(resJson)) return undefined
         
-        resJson.obtainment_timestamp = Date.now() / 1000
         return resJson
         
     })
 
 }
 
-/**
- * Sends a GET request containing Slither's App Access Token in the Authorization header to
- * https://id.twitch.tv/oauth2/validate.
- * @returns {Promise<AAT|undefined>} ValidatedApp Access Token object if 
- * successful, otherwise undefined
- */
-export async function validateAAT(appToken: AAT): Promise<AAT | undefined> {
+type AATValidationResponse = AATValidationSuccessResponse | AATValidationErrorResponse
 
-    // Token validation documentation:
-    // https://dev.twitch.tv/docs/authentication/validate-tokens/
-    const appTokenInfo = await fetch(new Request(`https://id.twitch.tv/oauth2/validate`, 
-                                                { method: 'GET',
-                                                    headers: { Authorization: `OAuth ${appToken.access_token}` }
-                                                }
+/**
+ * Validate Slither's existing App Access Token.
+ * @param {string} accessToken - The access token to validate
+ * @returns {Promise<AATValidationResponse | undefined>} - The Twitch API response object:
+ * AATValidationSuccessResponse if validation successful,
+ * AATVAlidationErrorResponse if validation failed,
+ * or undefined an unexpected response was received
+ */
+export async function validateAAT(accessToken: string): Promise<AATValidationResponse | undefined> {
+
+    const apiResponse = await validateAccessToken(accessToken)
+
+    if(!apiResponse) return undefined
+    if(isAATValidationErrorResponse(apiResponse) || isAATValidationSuccessResponse(apiResponse)) return apiResponse
+
+    console.error(`AAT validation successful, but received an unexpected response object! `,
+                  `Are you calling the correct method?`)
+    return undefined
+    
+}
+
+type UATValidationResponse = UATValidationSuccessResponse | UATValidationErrorResponse
+
+/**
+ * Validate an existing User Access Token for an OAuth-authenticated Slither user.
+ * @param {string} accessToken - The access token to validate
+ * @returns {Promise<UATValidationResponse | undefined>} - The Twitch API response object:
+ * UATValidationSuccessResponse if validation successful,
+ * UATVAlidationErrorResponse if validation failed,
+ * or undefined an unexpected response was received
+ */
+export async function validateUAT(accessToken: string): Promise<UATValidationResponse | undefined> {
+
+    const apiResponse = await validateAccessToken(accessToken)
+
+    if(!apiResponse) return undefined
+    if(isUATValidationErrorResponse(apiResponse) || isUATValidationSuccessResponse(apiResponse)) return apiResponse
+
+    console.error(`UAT validation successful, but received an unexpected response object! `,
+                  `Are you calling the correct method?`)
+    return undefined
+    
+}
+
+type ValidationResponse = TokenValidationSuccessResponse | TokenValidationErrorResponse
+
+/**Validate an OAuth2 access token via the Twitch API endpoint GET https://id.twitch.tv/oauth2/validate.
+ * Helper method for validating User Access Tokens and App Access Tokens
+ * @param {string} accessToken - The access token to validate
+ * @returns {Promise<ValidationResponse | undefined>} - The Twitch API response object,
+ * or undefined if an unexpected response was received.
+*/
+async function validateAccessToken(accessToken: string): Promise<ValidationResponse | undefined> {
+
+    return await fetch(new Request(`https://id.twitch.tv/oauth2/validate`, 
+                { method: 'GET',
+                    headers: { Authorization: `OAuth ${accessToken}` } 
+                }
     )).then(async (res) => {
 
-        const validationResponse = await res.json()
-        if(res.ok) return validationResponse as AATValidationResponse
-        console.log(`Validation response not ok: ${JSON.stringify(validationResponse)}`)
-        return validationResponse as AATValidationErrorResponse
-
+        const twitchResponse = await res.json()
+        if(isTokenValidationErrorResponse(twitchResponse) || isTokenValidationResponse(twitchResponse)) {
+            return twitchResponse
+        } else {
+            console.error(`Received unexpected response from Twitch at their Access Token Validation endpoint: ${JSON.stringify(twitchResponse)}`)
+            return undefined
+        }
     })
 
-    if(isAATValidationResponse(appTokenInfo)) return appToken
-    if(isAATValidationErrorResponse(appTokenInfo)) return
+}
 
-    // TODO: Logging pass
-    console.log(`Unexpected response received from Twitch Auth Token Validation endpoint: ${JSON.stringify(appTokenInfo)}`)
+/**Refresh an OAuth2 User Access Token via the Twitch API endpoint POST https://id.twitch.tv/oauth2/token.
+ * Helper method for refreshing User Access Tokens (NOTE: App Access Tokens cannot be refreshed)
+ * @param {string} refreshToken - The refresh token to provide to the Twitch API
+ * @returns {Promise<UAT | undefined>} - The refreshed User Access Token,
+ * or undefined if an unexpected response was received.
+ */
+export async function refreshUAT(refreshToken: string): Promise<UAT | UATRefreshErrorResponse | undefined> {
 
+    const refreshRequestBody: UATRefreshRequest = {
+        client_id: twitchConfig.clientId,
+        client_secret: twitchConfig.clientSecret,
+        refresh_token: encodeURIComponent(refreshToken),
+        grant_type: 'refresh_token'
+    }
+
+    // Refreshing Access Tokens documentation at:
+    // https://dev.twitch.tv/docs/authentication/refresh-tokens/
+    return await fetch(new Request(`https://id.twitch.tv/oauth2/token`, { method: 'POST',
+                                                                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                                                                body: new URLSearchParams(refreshRequestBody) }
+    )).then(async (res) => {
+
+        const obtainmentTimestamp = Date.now() / 1000
+        const twitchResponse = await res.json()
+
+        if(isUATRefreshSuccessResponse(twitchResponse)) {
+
+            return { ...twitchResponse, obtainment_timestamp: obtainmentTimestamp }
+                        
+        } else if(isUATRefreshErrorResponse(twitchResponse)) {
+
+            return twitchResponse
+            
+        } else {
+            console.error(`Received unexpected response from Twitch at their UAT Refresh endpoint: ${JSON.stringify(twitchResponse)}`)
+            return undefined
+        }
+    })
 }
