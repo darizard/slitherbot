@@ -11,13 +11,13 @@ import { appConfig } from '../config.js'
 import { createAlertsToken } from './eventalertsclient.js'
 import { subToEvent } from './eventsubclient.js'
 import { getSecret } from './secrets.js'
-import { fetchUAT, registerTwitchUser } from './twitchauth.js'
-import { validateUAT } from './helpers/twitchauth.js'
+import { fetchUAT, registerTwitchUser } from './oauth/oauth.js'
+import { validateUAT } from './oauth/requests.js'
 
 import { SlitherEventSub } from '../classes/eventsub.js'
 
 import type { SlitherTokenType } from '../types/authtypes.js'
-import { isUATValidationErrorResponse } from '../types/authtypes.js'
+import { isUATValidationErrorResponse } from './oauth/types.js'
 
 import slitherauthsql from '../db/queries/slitherauth.js'
 import eventsubsql from '../db/queries/eventsub.js'

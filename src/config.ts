@@ -28,12 +28,12 @@ const sslConfig = {
 }
 
 const mysqlConfig = {
-    host: getEnvVar('DB_HOST', parseString),
-    user: getEnvVar('DB_USER', parseString),
-    port: getEnvVar('DB_PORT', parseNumber),
-    password: getEnvVar('DB_PASSWORD', parseString),
-    database: getEnvVar('DB_NAME', parseString),
-    databaseUrl: getEnvVar('DB_URL', parseString)
+    host: getEnvVar('DATABASE_HOST', parseString),
+    user: getEnvVar('DATABASE_USER', parseString),
+    port: getEnvVar('DATABASE_PORT', parseNumber),
+    password: getEnvVar('DATABASE_PASSWORD', parseString),
+    database: getEnvVar('DATABASE_NAME', parseString),
+    databaseUrl: getEnvVar('DATABASE_URL', parseString)
 }
 
 const jwtConfig = {

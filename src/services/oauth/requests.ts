@@ -3,11 +3,11 @@ import { twitchConfig } from '../../config.js'
 import type { AAT, AATValidationSuccessResponse, AATValidationErrorResponse, 
               UAT, UATValidationSuccessResponse, UATValidationErrorResponse,
               UATRefreshRequest, UATRefreshErrorResponse,
-              TokenValidationSuccessResponse, TokenValidationErrorResponse } from '../../types/authtypes.js'
+              TokenValidationSuccessResponse, TokenValidationErrorResponse } from './types.js'
 import { isTokenValidationResponse, isTokenValidationErrorResponse,
          isAAT, isAATValidationSuccessResponse, isAATValidationErrorResponse,
          isUATValidationSuccessResponse, isUATValidationErrorResponse,
-        isUATRefreshSuccessResponse, isUATRefreshErrorResponse } from '../../types/authtypes.js'
+        isUATRefreshSuccessResponse, isUATRefreshErrorResponse } from './types.js'
 
 /**
  * Obtain new App Access Token for Slither. Sends a POST request containing the

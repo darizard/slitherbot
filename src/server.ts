@@ -7,7 +7,7 @@ import app from './app.js'
 import eventalertsclient from './services/eventalertsclient.js'
 import eventsubclient from './services/eventsubclient.js'
 import wsserver from './services/wsserver.js'
-import { initOAuthUATs } from './services/twitchauth.js'
+import { initOAuthUATs } from './services/oauth/oauth.js'
 
 // credentials (need SQL and SSL here)
 import { sslConfig } from './config.js'

@@ -15,7 +15,7 @@
 import express from 'express'
 
 // internal app imports
-import { getValidatedAAT, initOAuthUATs } from './twitchauth.js'
+import { getValidatedAAT, initOAuthUATs } from './oauth/oauth.js'
 import { twitchConfig } from '../config.js'
 import type { CreateSubscriptionRequestBody, SlitherEventSubscription, SubscriptionType, 
 			  TwitchEventNotification, WebhookCallbackChallengeRequestBody } from '../types/eventsubtypes.js'

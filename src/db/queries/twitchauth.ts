@@ -2,7 +2,7 @@ import { Selectable, Insertable, sql, UpdateResult } from 'kysely'
 import { DB } from 'kysely-codegen'
 import { db } from '../database.js'
 import { jsonArrayFrom } from 'kysely/helpers/mysql'
-import { AAT } from '../../types/authtypes.js'
+import { AAT } from '../../services/oauth/types.js'
 
 /************************************
  * Twitch-Auth-Related database queries

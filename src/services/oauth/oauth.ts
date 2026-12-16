@@ -4,16 +4,15 @@
 
 import { InsertResult } from 'kysely'
 
-import { twitchConfig, hostConfig } from '../config.js'
+import { twitchConfig, hostConfig } from '../../config.js'
 
-import { fetchNewAAT, validateAAT, validateUAT, refreshUAT } from './helpers/twitchauth.js'
+import { fetchNewAAT, validateAAT, validateUAT, refreshUAT } from './requests.js'
 
-import type { 
-              AAT, 
-              UAT, UATGrantRequest,  } from '../types/authtypes.js'
-import { isUATValidationErrorResponse, isUATRefreshErrorResponse, isUATGrantSuccessResponse } from '../types/authtypes.js'
+import type { AAT, UAT, UATGrantRequest } from './types.js'
 
-import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertUsers } from '../db/queries/twitchauth.js'
+import { isUATValidationErrorResponse, isUATRefreshErrorResponse, isUATGrantSuccessResponse } from './types.js'
+
+import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertUsers } from '../../db/queries/twitchauth.js'
 
 const AUTH_STATES = new Set<string>()
 
@@ -189,4 +188,4 @@ export function deleteAuthState(state: string): boolean {
 
 }
 
-export * as default from './twitchauth.js'
+export * as default from './oauth.js'

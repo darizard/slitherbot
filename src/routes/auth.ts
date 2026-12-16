@@ -12,7 +12,7 @@ import { verifyTwitchOAuth } from '../middleware/twitchauth.js'
 // Internal logic modules
 import { setupNewSlitherUser } from '../services/slitherauth.js'
 import { addSlitherTokenCookie, signSlitherToken, verifySlitherToken } from '../services/slitherauth.js'
-import { addAuthState, deleteAuthState } from '../services/twitchauth.js'
+import { addAuthState, deleteAuthState } from '../services/oauth/oauth.js'
 import { SlitherEventSub as EvtSub } from '../classes/eventsub.js'
 
 // Twitch OAuth redirect URI
