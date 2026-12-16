@@ -1,6 +1,6 @@
 export type TokenValidationSuccessResponse = AATValidationSuccessResponse | UATValidationSuccessResponse
 
-export function isTokenValidationResponse(obj: unknown): obj is TokenValidationSuccessResponse {
+export function isTokenValidationSuccessResponse(obj: unknown): obj is TokenValidationSuccessResponse {
 
     return (isUATValidationSuccessResponse(obj) || isAATValidationSuccessResponse(obj))
     
@@ -18,6 +18,42 @@ export function isTokenValidationErrorResponse(obj: unknown): obj is TokenValida
         && obj.message.toLowerCase() === 'invalid access token'
         && 'status' in obj && obj.status === 401
     )
+}
+
+export type AAT = {
+    access_token: string
+    expires_in: number
+    obtainment_timestamp: number
+    token_type: 'bearer'
+}
+
+export function isAAT(obj: unknown): obj is AAT {
+    if(!obj) return false
+    
+    return (
+        typeof obj === 'object' && obj !== null
+        && 'access_token' in obj && typeof obj.access_token === 'string'
+        && 'expires_in' in obj && typeof obj.expires_in === 'number'
+        && 'obtainment_timestamp' in obj && typeof obj.obtainment_timestamp === 'number'
+        && 'token_type' in obj && obj.token_type === 'bearer'
+    )    
+}
+
+export type AATGrantSuccessResponse = {
+    access_token: string
+    expires_in: number
+    token_type: 'bearer'
+}
+
+export function isAATGrantSuccessResponse(obj: unknown): obj is AATGrantSuccessResponse {
+    if(!obj) return false
+    
+    return (
+        typeof obj === 'object' && obj !== null
+        && 'access_token' in obj && typeof obj.access_token === 'string'
+        && 'expires_in' in obj && typeof obj.expires_in === 'number'
+        && 'token_type' in obj && obj.token_type === 'bearer'
+    )    
 }
 
 export type AATValidationSuccessResponse = {
@@ -57,6 +93,26 @@ export function isUATValidationSuccessResponse(obj: unknown): obj is UATValidati
         && 'user_id' in obj && typeof obj.user_id === 'string'
         && 'expires_in' in obj && typeof obj.expires_in === 'number'
         && 'scopes' in obj && Array.isArray(obj.scopes) && obj.scopes.every((item: string) => typeof item === 'string')
+    )
+}
+
+export type UAT = {
+    access_token: string
+    expires_in: number
+    obtainment_timestamp: number
+    refresh_token: string
+    scope: string[]
+    token_type: 'bearer'
+}
+
+export function isUAT(obj: unknown): obj is UAT {
+    return (
+        typeof obj === 'object' && obj !== null
+        && 'access_token' in obj && typeof obj.access_token === 'string'
+        && 'expires_in' in obj && typeof obj.expires_in === 'number'
+        && 'refresh_token' in obj && typeof obj.refresh_token === 'string'
+        && 'scope' in obj && Array.isArray(obj.scope) && obj.scope.every(item => typeof item === 'string')
+        && 'token_type' in obj && obj.token_type === 'bearer'
     )
 }
 
@@ -164,45 +220,6 @@ export function isOAuthRedirectSuccessQuery(obj: unknown): obj is OAuthRedirectS
         && 'code' in obj && typeof obj.code === 'string'
         && 'scope' in obj && typeof obj.scope === 'string'
         && 'state' in obj && (typeof obj.state === 'string' || obj.state === undefined)
-    )
-}
-
-export type AAT = {
-    access_token: string
-    expires_in: number
-    obtainment_timestamp: number
-    token_type: 'bearer'
-}
-
-export function isAAT(obj: unknown): obj is AAT {
-    if(!obj) return false
-    
-    return (
-        typeof obj === 'object' && obj !== null
-        && 'access_token' in obj && typeof obj.access_token === 'string'
-        && 'expires_in' in obj && typeof obj.expires_in === 'number'
-        && 'obtainment_timestamp' in obj && typeof obj.obtainment_timestamp === 'number'
-        && 'token_type' in obj && obj.token_type === 'bearer'
-    )    
-}
-
-export type UAT = {
-    access_token: string
-    expires_in: number
-    obtainment_timestamp: number
-    refresh_token: string
-    scope: string[]
-    token_type: 'bearer'
-}
-
-export function isUAT(obj: unknown): obj is UAT {
-    return (
-        typeof obj === 'object' && obj !== null
-        && 'access_token' in obj && typeof obj.access_token === 'string'
-        && 'expires_in' in obj && typeof obj.expires_in === 'number'
-        && 'refresh_token' in obj && typeof obj.refresh_token === 'string'
-        && 'scope' in obj && Array.isArray(obj.scope) && obj.scope.every(item => typeof item === 'string')
-        && 'token_type' in obj && obj.token_type === 'bearer'
     )
 }
 

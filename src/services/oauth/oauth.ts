@@ -30,12 +30,14 @@ export async function getValidatedAAT(): Promise<AAT | undefined> {
 
     // Otherwise, get a new app access token and immediately validate it, then update the DB
     // with the new app token. Return the App Access Token object.
-    const newAAT = await fetchNewAAT()
-    if(!newAAT) return undefined
+    const AATResponse = await fetchNewAAT()
+    if(!AATResponse) return undefined
+    const obtainmentTimestamp = Date.now() / 1000
 
     // TODO: Test App Access Token validation and ensure Twitch is returning a response with null values
     // in user_id, scopes, and login fields instead of just omitting them, and write validateAAT() accordingly
-    if(!await validateAAT(newAAT.access_token)) return undefined
+    if(!await validateAAT(AATResponse.access_token)) return undefined
+    const newAAT: AAT = { ...AATResponse, obtainment_timestamp: obtainmentTimestamp }
 
     const tokenUpdateResult = await updateAAT(newAAT)
     if(tokenUpdateResult.numChangedRows && tokenUpdateResult.numChangedRows > 0n) return newAAT

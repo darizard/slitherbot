@@ -1,21 +1,23 @@
 import { twitchConfig } from '../../config.js'
 
-import type { AAT, AATValidationSuccessResponse, AATValidationErrorResponse, 
+import type { AATGrantSuccessResponse, 
+              AATValidationSuccessResponse, AATValidationErrorResponse, 
               UAT, UATValidationSuccessResponse, UATValidationErrorResponse,
               UATRefreshRequest, UATRefreshErrorResponse,
               TokenValidationSuccessResponse, TokenValidationErrorResponse } from './types.js'
-import { isTokenValidationResponse, isTokenValidationErrorResponse,
-         isAAT, isAATValidationSuccessResponse, isAATValidationErrorResponse,
+import { isTokenValidationSuccessResponse, isTokenValidationErrorResponse,
+         isAATGrantSuccessResponse,
+         isAATValidationSuccessResponse, isAATValidationErrorResponse,
          isUATValidationSuccessResponse, isUATValidationErrorResponse,
         isUATRefreshSuccessResponse, isUATRefreshErrorResponse } from './types.js'
 
 /**
  * Obtain new App Access Token for Slither. Sends a POST request containing the
  * Twitch OAuth2 client ID and client secret to POST https://id.twitch.tv/oauth2/token.
- * @returns {Promise<AAT|undefined>} App Access Token object if successful,
+ * @returns {Promise<AATGrantSuccessResponse|undefined>} App Access Token object if successful,
  * otherwise undefined
  */
-export async function fetchNewAAT(): Promise<AAT | undefined> {
+export async function fetchNewAAT(): Promise<AATGrantSuccessResponse | undefined> {
 
     // Client Credentials grant flow API request:
     // https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#client-credentials-grant-flow
@@ -28,9 +30,8 @@ export async function fetchNewAAT(): Promise<AAT | undefined> {
 
         if(!res.ok) return undefined
         
-        const resJson: AAT = await res.json()
-        resJson.obtainment_timestamp = Date.now() / 1000
-        if(!isAAT(resJson)) return undefined
+        const resJson: AATGrantSuccessResponse = await res.json()
+        if(!isAATGrantSuccessResponse(resJson)) return undefined
         
         return resJson
         
@@ -101,7 +102,7 @@ async function validateAccessToken(accessToken: string): Promise<ValidationRespo
     )).then(async (res) => {
 
         const twitchResponse = await res.json()
-        if(isTokenValidationErrorResponse(twitchResponse) || isTokenValidationResponse(twitchResponse)) {
+        if(isTokenValidationErrorResponse(twitchResponse) || isTokenValidationSuccessResponse(twitchResponse)) {
             return twitchResponse
         } else {
             console.error(`Received unexpected response from Twitch at their Access Token Validation endpoint: ${JSON.stringify(twitchResponse)}`)
