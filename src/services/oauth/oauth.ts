@@ -49,7 +49,7 @@ export async function getValidatedAAT(): Promise<AAT | undefined> {
 * Updates OAuth token data in the database for users whose refresh tokens have been revoked or refreshed.
 * (https://dev.twitch.tv/docs/authentication/refresh-tokens/#can-a-refresh-token-become-invalid)
 */
-export async function initOAuthUATs(): Promise<void> {
+export async function initUATs(): Promise<void> {
 
     // Successfully refreshed User Access Tokens will be updated in the DB
     const refreshedUATs: (UAT & { channel_id: string })[] = []
@@ -69,8 +69,11 @@ export async function initOAuthUATs(): Promise<void> {
             if(!refreshResult) return
             
             if(isUATRefreshErrorResponse(refreshResult)) invalidChannelIds.push(token.channel_id)
-            else refreshedUATs.push({ ...refreshResult, channel_id: token.channel_id })
-
+            else {
+                const obtainmentTimestamp = Date.now() / 1000
+                refreshedUATs.push({ ...refreshResult, obtainment_timestamp: obtainmentTimestamp, channel_id: token.channel_id })
+            }   
+            
         }
 
     })

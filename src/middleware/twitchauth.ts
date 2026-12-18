@@ -5,7 +5,7 @@ import { deleteAuthState } from '../services/oauth/oauth.js'
 // Internal TS types and runtime type guards
 import { isOAuthRedirectSuccessQuery, isOAuthRedirectErrorQuery  } from '../services/oauth/types.js'
 
-export const verifyTwitchOAuth: RequestHandler = (req, res, next) => {
+export const verifyTwitchOAuthRedirect: RequestHandler = (req, res, next) => {
     
         if(typeof req.query['state'] !== 'string') {
             console.error(`Request received at GET /auth/oauth with invalid state param type`)

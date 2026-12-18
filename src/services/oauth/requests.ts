@@ -2,8 +2,8 @@ import { twitchConfig } from '../../config.js'
 
 import type { AATGrantSuccessResponse, 
               AATValidationSuccessResponse, AATValidationErrorResponse, 
-              UAT, UATValidationSuccessResponse, UATValidationErrorResponse,
-              UATRefreshRequest, UATRefreshErrorResponse,
+              UATValidationSuccessResponse, UATValidationErrorResponse,
+              UATRefreshRequest, UATRefreshSuccessResponse, UATRefreshErrorResponse,
               TokenValidationSuccessResponse, TokenValidationErrorResponse } from './types.js'
 import { isTokenValidationSuccessResponse, isTokenValidationErrorResponse,
          isAATGrantSuccessResponse,
@@ -14,7 +14,7 @@ import { isTokenValidationSuccessResponse, isTokenValidationErrorResponse,
 /**
  * Obtain new App Access Token for Slither. Sends a POST request containing the
  * Twitch OAuth2 client ID and client secret to POST https://id.twitch.tv/oauth2/token.
- * @returns {Promise<AATGrantSuccessResponse|undefined>} App Access Token object if successful,
+ * @returns {Promise<AATGrantSuccessResponse | undefined>} App Access Token object if successful,
  * otherwise undefined
  */
 export async function fetchNewAAT(): Promise<AATGrantSuccessResponse | undefined> {
@@ -115,10 +115,10 @@ async function validateAccessToken(accessToken: string): Promise<ValidationRespo
 /**Refresh an OAuth2 User Access Token via the Twitch API endpoint POST https://id.twitch.tv/oauth2/token.
  * Helper method for refreshing User Access Tokens (NOTE: App Access Tokens cannot be refreshed)
  * @param {string} refreshToken - The refresh token to provide to the Twitch API
- * @returns {Promise<UAT | undefined>} - The refreshed User Access Token,
+ * @returns {Promise<UATRefreshSuccessResponse | UATRefreshErrorResponse | undefined>} - The Twitch API response,
  * or undefined if an unexpected response was received.
  */
-export async function refreshUAT(refreshToken: string): Promise<UAT | UATRefreshErrorResponse | undefined> {
+export async function refreshUAT(refreshToken: string): Promise<UATRefreshSuccessResponse | UATRefreshErrorResponse | undefined> {
 
     const refreshRequestBody: UATRefreshRequest = {
         client_id: twitchConfig.clientId,
@@ -134,17 +134,11 @@ export async function refreshUAT(refreshToken: string): Promise<UAT | UATRefresh
                                                                 body: new URLSearchParams(refreshRequestBody) }
     )).then(async (res) => {
 
-        const obtainmentTimestamp = Date.now() / 1000
         const twitchResponse = await res.json()
-
-        if(isUATRefreshSuccessResponse(twitchResponse)) {
-
-            return { ...twitchResponse, obtainment_timestamp: obtainmentTimestamp }
-                        
-        } else if(isUATRefreshErrorResponse(twitchResponse)) {
+        if(isUATRefreshSuccessResponse(twitchResponse) || isUATRefreshErrorResponse(twitchResponse)) {
 
             return twitchResponse
-            
+                        
         } else {
             console.error(`Received unexpected response from Twitch at their UAT Refresh endpoint: ${JSON.stringify(twitchResponse)}`)
             return undefined

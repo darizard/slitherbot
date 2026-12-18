@@ -7,7 +7,7 @@ import crypto from 'crypto'
 import { hostConfig, twitchConfig } from '../config.js'
 
 // Middleware
-import { verifyTwitchOAuth } from '../middleware/twitchauth.js'
+import { verifyTwitchOAuthRedirect } from '../middleware/twitchauth.js'
 
 // Internal logic modules
 import { setupNewSlitherUser } from '../services/slitherauth.js'
@@ -76,7 +76,7 @@ authRouter.get('/twitch', (_req, res) => {
 // We should use the fetch() API to send this auth code to Twitch's OAuth system after which we will receive the
 // User Access Token in the body of a response. Insert or update the token into the database to allow the user
 // to use this app's features. Then we rediret the user to SlitherBot's home page.
-authRouter.get('/oauth', verifyTwitchOAuth,  async (req, res) => {
+authRouter.get('/oauth', verifyTwitchOAuthRedirect,  async (req, res) => {
 
 	const twitchId = await setupNewSlitherUser(req.query[`code`] as string)
 	if(!twitchId) return res.sendStatus(204)

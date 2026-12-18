@@ -7,7 +7,7 @@ import app from './app.js'
 import eventalertsclient from './services/eventalertsclient.js'
 import eventsubclient from './services/eventsubclient.js'
 import wsserver from './services/wsserver.js'
-import { initOAuthUATs } from './services/oauth/oauth.js'
+import { initUATs } from './services/oauth/oauth.js'
 
 // credentials (need SQL and SSL here)
 import { sslConfig } from './config.js'
@@ -36,7 +36,7 @@ async function runStartup() {
 
 	await eventsubclient.initialize()
 	setInterval(() => {
-		initOAuthUATs()
+		initUATs()
 	}, 60 * 60 * 1000) // Validate tokens every hour. This is also done during eventsubclient.initialize()
 	await eventalertsclient.initialize()
 

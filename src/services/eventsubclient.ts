@@ -15,7 +15,7 @@
 import express from 'express'
 
 // internal app imports
-import { getValidatedAAT, initOAuthUATs } from './oauth/oauth.js'
+import { getValidatedAAT, initUATs } from './oauth/oauth.js'
 import { twitchConfig } from '../config.js'
 import type { CreateSubscriptionRequestBody, SlitherEventSubscription, SubscriptionType, 
 			  TwitchEventNotification, WebhookCallbackChallengeRequestBody } from '../types/eventsubtypes.js'
@@ -47,7 +47,7 @@ export * as default from './eventsubclient.js'
  *************************************************************************/
 export async function initialize(): Promise<void> {
 
-	await initOAuthUATs()
+	await initUATs()
 
 	// Validates App Access Token in DB, then obtains and immediately validates a new one if necessary
 	const appToken = await getValidatedAAT()
