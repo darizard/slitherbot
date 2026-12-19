@@ -6,7 +6,7 @@ import { InsertResult } from 'kysely'
 
 import { twitchConfig, hostConfig } from '../../config.js'
 
-import { fetchNewAAT, validateAAT, validateUAT, refreshUAT } from './requests.js'
+import { fetchNewAAT, validateAAT, validateUAT, refreshUAT, revokeAccessToken } from './requests.js'
 
 import type { AAT, UAT, UATGrantRequest } from './types.js'
 
@@ -137,25 +137,17 @@ export async function fetchUAT(code: string): Promise<UAT | undefined> {
 }
 
 
-export async function registerTwitchUser(twitchTokenData: UAT, userID: string, obtainmentTimestamp: number): Promise<InsertResult[] | void> {
+export async function upsertUserOAuth(twitchTokenData: UAT, userID: string, obtainmentTimestamp: number): Promise<InsertResult[] | void> {
 
     // If the user already has a twitch access / refresh token recorded in our database, send a revocation request to Twitch
     const oldAccessToken = await getUATForUser(userID)
     if(oldAccessToken) {
-
-        await fetch(`https://id.twitch.tv/oauth2/revoke`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded'
-            },
-            body: new URLSearchParams({
-                client_id: twitchConfig.clientId,
-                token: oldAccessToken
-            })
-        })
-
+        const revokedError = await revokeAccessToken(oldAccessToken)
+        if(revokedError) console.error(`Error response from Access Token Revocation: ${JSON.stringify(revokedError)}`)
     }
 
+    // A simple server-side error message is sufficient if there is any error response in token revocation.
+    // Continue on to updating the database.
     return await upsertUsers({
 
         channel_id: userID,

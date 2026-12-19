@@ -209,6 +209,24 @@ export function isUATRefreshErrorResponse(obj: unknown): obj is UATRefreshErrorR
     )
 }
 
+export type TokenRevokeErrorResponse = {
+    status: 400,
+    message: 'Invalid token'
+} | {
+    status: 404,
+    message: 'client does not exist'
+}
+
+export function isTokenRevokeErrorResponse(obj: unknown): obj is TokenRevokeErrorResponse {
+    return (
+        typeof obj === 'object' && obj !== null
+        && 'status' in obj && typeof obj.status === 'number'
+        && 'message' in obj && typeof obj.status === 'string'
+        && ((obj.status === 400 && obj.message === 'Invalid token')
+         || (obj.status === 401 && obj.message === 'client does not exist'))
+    )
+}
+
 export type OAuthRedirectSuccessQuery = {
     code: string
     scope: string

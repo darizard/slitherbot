@@ -76,6 +76,10 @@ export async function createAlertsToken(userId: string): Promise<void> {
         // TODO: Provide a way for the user to rotate their alerts token
         if(!await slitherauthsql.getAlertsTokenForUser(userId)) {
             const alertsToken = generateSecret()
+            if(!alertsToken) {
+                console.error(`Alerts token could not be generated. Investigate.`)
+                return
+            }
             let slitherIdUpsertResult = await slitherauthsql.upsertSlitherUser(userId, alertsToken)
     
             // in the extremely unlikely case of a collision, try again with a small delay

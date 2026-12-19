@@ -78,6 +78,8 @@ authRouter.get('/twitch', (_req, res) => {
 // to use this app's features. Then we rediret the user to SlitherBot's home page.
 authRouter.get('/oauth', verifyTwitchOAuthRedirect,  async (req, res) => {
 
+	// TODO: User might not be new. Review auth logic to see if additional checks are required, and at least update this method's
+	// name to be more semantic with the logic of the application.
 	const twitchId = await setupNewSlitherUser(req.query[`code`] as string)
 	if(!twitchId) return res.sendStatus(204)
 

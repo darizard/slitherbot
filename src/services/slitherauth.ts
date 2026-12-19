@@ -11,7 +11,7 @@ import { appConfig } from '../config.js'
 import { createAlertsToken } from './eventalertsclient.js'
 import { subToEvent } from './eventsubclient.js'
 import { getSecret } from './secrets.js'
-import { fetchUAT, registerTwitchUser } from './oauth/oauth.js'
+import { fetchUAT, upsertUserOAuth } from './oauth/oauth.js'
 import { validateUAT } from './oauth/requests.js'
 
 import { SlitherEventSub } from '../classes/eventsub.js'
@@ -39,7 +39,7 @@ export async function setupNewSlitherUser(twitchAuthCode: string): Promise<strin
     // Store Twitch access tokens in the database. This function will print a log message to the console in case of a DB error.
     // Also if we already have an old user access token, be a good client and send a revocation request to Twitch
     // We have already received and validated the access tokens as part of the OAuth flow so in the event of an error, keep going.
-    await registerTwitchUser(twitchTokenData, twitchId, obtainmentTimestamp)
+    await upsertUserOAuth(twitchTokenData, twitchId, obtainmentTimestamp)
 
     // Now register the user with Slither. If the user's twitch ID is already mapped to an alerts token, treat this as a simple login
     // and move on to issuing cookies
