@@ -1,6 +1,6 @@
 import dotenv from 'dotenv'
 
-export { appConfig, hostConfig, twitchConfig, sslConfig, mysqlConfig, jwtConfig, wsConfig }
+export { appConfig, googleConfig, hostConfig, twitchConfig, sslConfig, mysqlConfig, jwtConfig, wsConfig }
 
 const parseString = (v: string | undefined) => v ? String(v) : undefined
 const parseNumber = (v: string | undefined) => v ? Number(v) : undefined
@@ -20,6 +20,11 @@ const twitchConfig = {
     clientId: getEnvVar('TWITCH_CLIENT_ID', parseString),
     clientSecret: getEnvVar('TWITCH_CLIENT_SECRET', parseString),
     eventsubSecret: getEnvVar('TWITCH_EVENTSUB_SECRET', parseString)
+}
+
+const googleConfig = {
+    clientId: getEnvVar('GOOGLE_CLIENT_ID', parseString),
+    clientSecret: getEnvVar('GOOGLE_CLIENT_SECRET', parseString)
 }
 
 const sslConfig = {

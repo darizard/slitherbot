@@ -83,11 +83,6 @@ export class SlitherEventSub {
         'user.authorization.grant',
         'user.authorization.revoke'
     ])
-    
-    static readonly #scopes = new Set<string>(['bits:read', 'channel:read:redemptions', 'channel:manage:redemptions', 
-	'moderator:read:followers', 'channel:read:subscriptions', 'moderator:read:shoutouts', 'moderator:manage:shoutouts', 
-	'channel:read:hype_train', 'channel:read:predictions', 'channel:manage:predictions', 'channel:read:polls',
-	'channel:manage:polls', 'user:read:chat', 'moderator:manage:shoutouts'])
 
     static readonly #subCreationTransport = Object.freeze({
         method: 'webhook',
@@ -284,14 +279,6 @@ export class SlitherEventSub {
         
         return rtnSet
 
-    }
-
-    static getURIEncodedScopes(): string {
-
-        let scopes = ''
-        for(let scope of this.#scopes) scopes += `${encodeURIComponent(scope)}+`
-        return scopes.substring(0, scopes.length-1)
-        
     }
 
     static getSubCreationTransport(): EventSubTransport {

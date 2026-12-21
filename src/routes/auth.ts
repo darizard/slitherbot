@@ -1,10 +1,6 @@
 // External modules
 import express from 'express'
 import bodyParser from 'body-parser'
-import crypto from 'crypto'
-
-// .env configuration imports
-import { hostConfig, twitchConfig } from '../config.js'
 
 // Middleware
 import { verifyTwitchOAuthRedirect } from '../middleware/twitchauth.js'
@@ -12,11 +8,8 @@ import { verifyTwitchOAuthRedirect } from '../middleware/twitchauth.js'
 // Internal logic modules
 import { setupNewSlitherUser } from '../services/slitherauth.js'
 import { addSlitherTokenCookie, signSlitherToken, verifySlitherToken } from '../services/slitherauth.js'
-import { addAuthState, deleteAuthState } from '../services/oauth/oauth.js'
-import { SlitherEventSub as EvtSub } from '../classes/eventsub.js'
-
-// Twitch OAuth redirect URI
-const AUTH_REDIRECT_URI = new URL(`https://${hostConfig.hostName}/slither/auth/oauth`)
+import { GoogleOAuth } from '../services/oauth/classes/google.js'
+import { TwitchOAuth } from '../services/oauth/classes/twitch.js'
 
 // JSON parsing Express middleware
 const jsonParser = bodyParser.json()
@@ -51,32 +44,49 @@ authRouter.post('/refresh', jsonParser, async (req, res) => {
 
 })
 
-// User has opted to authorize Slither to use their data and now we need to create a State value
-// and redirect the user to Twitch's OAuth system to complete the process
-authRouter.get('/twitch', (_req, res) => {
+/**
+ * **GET /slither/auth/google/oauth/code**
+ * 
+ * Redirects the user to Google's OAuth system to authorize Slither to view their Google identity for authentication.
+ * If the user successfully grants permission through Google, Google will send a request to 
+ * GET /slither/auth/google/oauth/redir with an authorization code in the parameters which can then be exchanged
+ * for an access token and related user data.
+ * 
+ * @route GET /slither/auth/google/oauth/code
+ * @param _req - Express request (unused)
+ * @param res - Express response used to redirect the user to Google's OAuth2 endpoint
+ */
+authRouter.get('/google/oauth/code', (_req, res) => {
 
-	const state = crypto.randomBytes(32).toString('hex')
-	addAuthState(state)
-	
-	setTimeout(() => { deleteAuthState(state) }, 1000 * 60 * 10) // State is valid for 10 minutes. After that, remove it from the array so it cannot be used to authenticate.
-
-	const scopes = EvtSub.getURIEncodedScopes()
-
-	res.redirect(`https://id.twitch.tv/oauth2/authorize`
-				+ `?client_id=${twitchConfig.clientId}` 
-				+ `&redirect_uri=${AUTH_REDIRECT_URI}`
-				+ `&response_type=code`
-				+ `&scope=${scopes}`
-				+ `&state=${state}`)
+	res.redirect(GoogleOAuth.getAuthUrl())
 
 })
 
-// OAuth redirect endpoint. When the user logs into Twitch and authorizes slitherbot to access their Twitch account resources
+authRouter.get('/google/oauth/redir', /*verifyGoogleOAuthRedirect,*/ async (_req, res) => {
+
+	// TODO: Process the Google OAuth Redirect request with authorization code.
+	// Verify that the state is valid.
+	// Then POST to https://oauth2.googleapis.com/token to exchange the code for tokens.
+	// Verify Google's id_token JWT incl. signature and its iss, exp, aud claims (middleware call).
+	// Record the sub claim as the user's Google-based ID in the internal system.
+	// Currently there is no need to record their email? Plan this.
+
+})
+
+// User has opted to authorize Slither to use their data and now we need to redirect them to Twitch's OAuth system
+// for external authentication
+authRouter.get('/twitch/oauth/code', (_req, res) => {
+
+	res.redirect(TwitchOAuth.getAuthUrl())
+
+})
+
+// Twitch OAuth redirect endpoint. When the user logs into Twitch and authorizes slitherbot to access their Twitch account resources
 // pursuant to using the link on auth.ejs (served by /slither/home), Twitch servers will hit /slither/oauth with an auth code.
 // We should use the fetch() API to send this auth code to Twitch's OAuth system after which we will receive the
 // User Access Token in the body of a response. Insert or update the token into the database to allow the user
 // to use this app's features. Then we rediret the user to SlitherBot's home page.
-authRouter.get('/oauth', verifyTwitchOAuthRedirect,  async (req, res) => {
+authRouter.get('/twitch/oauth/redir', verifyTwitchOAuthRedirect,  async (req, res) => {
 
 	// TODO: User might not be new. Review auth logic to see if additional checks are required, and at least update this method's
 	// name to be more semantic with the logic of the application.

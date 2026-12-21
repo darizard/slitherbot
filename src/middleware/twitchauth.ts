@@ -1,6 +1,6 @@
 import { RequestHandler } from 'express'
 
-import { deleteAuthState } from '../services/oauth/oauth.js'
+import { TwitchOAuth } from '../services/oauth/classes/twitch.js'
 
 // Internal TS types and runtime type guards
 import { isOAuthRedirectSuccessQuery, isOAuthRedirectErrorQuery  } from '../services/oauth/types.js'
@@ -13,7 +13,7 @@ export const verifyTwitchOAuthRedirect: RequestHandler = (req, res, next) => {
             console.error(`OAuth Error received from Twitch: ${JSON.stringify(req.query)}`)
         } else if(!isOAuthRedirectSuccessQuery(req.query)) {
             console.error(`Received a call to GET /slither/oauth that was neither an error nor an auth code. Query: ${JSON.stringify(req.query)}`)
-        } else if(!deleteAuthState(req.query['state'])) {
+        } else if(!TwitchOAuth.verifyState(req.query['state'])) {
             // TODO: Elevate error as a security risk
             console.error(`Received a Twitch OAuth code with an invalid state value: ${req.query['state']}. Rejecting request.`)
         } else {

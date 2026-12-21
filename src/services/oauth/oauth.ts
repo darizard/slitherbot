@@ -4,17 +4,13 @@
 
 import { InsertResult } from 'kysely'
 
-import { twitchConfig, hostConfig } from '../../config.js'
+import { hostConfig, twitchConfig } from '../../config.js'
 
 import { fetchNewAAT, validateAAT, validateUAT, refreshUAT, revokeAccessToken } from './requests.js'
-
 import type { AAT, UAT, UATGrantRequest } from './types.js'
-
 import { isUATValidationErrorResponse, isUATRefreshErrorResponse, isUATGrantSuccessResponse } from './types.js'
 
 import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertUsers } from '../../db/queries/twitchauth.js'
-
-const AUTH_STATES = new Set<string>()
 
 /**
  * Retrieves the OAuth2 Application Access Token from the Database and validates it with Twitch.
@@ -164,24 +160,6 @@ export async function upsertUserOAuth(twitchTokenData: UAT, userID: string, obta
         return
         
     })
-
-}
-
-export function hasAuthState(state: string): boolean {
-
-    return AUTH_STATES.has(state)
-
-}
-
-export function addAuthState(state: string): void {
-
-    AUTH_STATES.add(state)
-
-}
-
-export function deleteAuthState(state: string): boolean {
-
-    return AUTH_STATES.delete(state)
 
 }
 
