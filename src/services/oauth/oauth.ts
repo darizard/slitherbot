@@ -4,13 +4,15 @@
 
 import { InsertResult } from 'kysely'
 
-import { hostConfig, twitchConfig } from '../../config.js'
+import { twitchConfig } from '../../config.js'
 
 import { fetchNewAAT, validateAAT, validateUAT, refreshUAT, revokeAccessToken } from './requests.js'
 import type { AAT, UAT, UATGrantRequest } from './types.js'
 import { isAATValidationSuccessResponse, isUATValidationErrorResponse, isUATRefreshErrorResponse, isUATGrantSuccessResponse } from './types.js'
 
 import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertUsers } from '../../db/queries/twitchauth.js'
+
+import { TwitchOAuth } from './classes/twitch.js'
 
 /**
  * Retrieves the OAuth2 Application Access Token from the Database and validates it with Twitch.
@@ -115,7 +117,7 @@ export async function fetchUAT(code: string): Promise<UAT | undefined> {
         client_secret: `${twitchConfig.clientSecret}`,
         code: `${code}`,
         grant_type: 'authorization_code',
-        redirect_uri: `https://${hostConfig.hostName}/slither/auth/oauth`
+        redirect_uri: TwitchOAuth.getAuthRedirectUri()
     }
 
     return await fetch(`https://id.twitch.tv/oauth2/token`, {

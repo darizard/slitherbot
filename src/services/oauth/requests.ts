@@ -98,7 +98,7 @@ type ValidationResponse = TokenValidationSuccessResponse | TokenValidationErrorR
 */
 async function validateAccessToken(accessToken: string): Promise<ValidationResponse | undefined> {
 
-    return await fetch(new Request(`https://id.twitch.tv/oauth2/validate`, 
+    return await fetch(new Request(`https://id.twitch.tv/oauth2/validate`,
                 { method: 'GET',
                     headers: { Authorization: `OAuth ${accessToken}` } 
                 }

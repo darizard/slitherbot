@@ -222,7 +222,7 @@ export function isTokenRevokeErrorResponse(obj: unknown): obj is TokenRevokeErro
         typeof obj === 'object' && obj !== null
         && 'status' in obj && typeof obj.status === 'number'
         && 'message' in obj && typeof obj.status === 'string'
-        && ((obj.status === 400 && obj.message === 'Invalid token')
+        && ((obj.status === 400 && obj.message === 'token Invalid token')
          || (obj.status === 401 && obj.message === 'client does not exist'))
     )
 }

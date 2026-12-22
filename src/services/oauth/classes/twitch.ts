@@ -22,6 +22,12 @@ export class TwitchOAuth {
 
     }
 
+    static getAuthRedirectUri(): string {
+
+        return this.#AUTH_REDIRECT_URI.toString()
+
+    }
+
     static verifyState(state: string): boolean {
 
         return(this.#AUTH_STATES.delete(state))

@@ -43,11 +43,9 @@ export async function setupNewSlitherUser(twitchAuthCode: string): Promise<strin
 
     // Now register the user with Slither. If the user's twitch ID is already mapped to an alerts token, treat this as a simple login
     // and move on to issuing cookies
-    if(!await registerSlitherUser(twitchId)) return undefined
-
-	// We have now sucessfully logged in the user. If we set the require_login flag in the DB, unset it now.
-	await slitherauthsql.setLoginRequiredValue(twitchId, false)
+    await registerSlitherUser(twitchId)
     
+    return twitchId
 }
 
 // Issue an access token based on the provided SlitherBot refresh token
@@ -81,6 +79,9 @@ export async function registerSlitherUser(userId: string): Promise<void | null> 
     })
 
     void fs.promises.mkdir(`${appConfig.appPath}/resources/alertmedia/${userId}`, { recursive: true} )
+
+    // If this is a re-registration, set login required to false
+	await slitherauthsql.setLoginRequiredValue(userId, false)
 
 }
 
