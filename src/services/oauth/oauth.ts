@@ -8,7 +8,7 @@ import { hostConfig, twitchConfig } from '../../config.js'
 
 import { fetchNewAAT, validateAAT, validateUAT, refreshUAT, revokeAccessToken } from './requests.js'
 import type { AAT, UAT, UATGrantRequest } from './types.js'
-import { isUATValidationErrorResponse, isUATRefreshErrorResponse, isUATGrantSuccessResponse } from './types.js'
+import { isAATValidationSuccessResponse, isUATValidationErrorResponse, isUATRefreshErrorResponse, isUATGrantSuccessResponse } from './types.js'
 
 import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertUsers } from '../../db/queries/twitchauth.js'
 
@@ -21,9 +21,12 @@ import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs,
 export async function getValidatedAAT(): Promise<AAT | undefined> {
 
     // If valid app access token exists in db and can be validated, return it
-    const currentAAT: AAT | undefined = await getAAT()
-    if(currentAAT && await validateAAT(currentAAT.access_token)) return currentAAT
-
+    const currentAAT = await getAAT()
+    if(currentAAT) {
+        const validationResponse = await validateAAT(currentAAT.access_token)
+        if(isAATValidationSuccessResponse(validationResponse)) return currentAAT
+    } 
+    
     // Otherwise, get a new app access token and immediately validate it, then update the DB
     // with the new app token. Return the App Access Token object.
     const AATResponse = await fetchNewAAT()

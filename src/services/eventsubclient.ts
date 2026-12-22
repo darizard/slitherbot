@@ -368,10 +368,8 @@ async function fetchAllSubs(): Promise<Set<TwitchEventNotification> | undefined>
 																	})
 	.then(async (res) => {
 
-		const resWasOk = res.ok
-		const resData = (await res.json()).data as TwitchEventNotification[]
-		if(resWasOk) return new Set(resData)
-		return undefined
+		if(!res.ok) return undefined
+		return new Set((await res.json()).data as TwitchEventNotification[])
 
 	})
 
