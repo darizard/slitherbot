@@ -4,15 +4,11 @@
 
 import { InsertResult } from 'kysely'
 
-import { twitchConfig } from '../../config.js'
-
-import { fetchNewAAT, validateAAT, validateUAT, refreshUAT, revokeAccessToken } from './requests.js'
-import type { AAT, UAT, UATGrantRequest } from './types.js'
-import { isAATValidationSuccessResponse, isUATValidationErrorResponse, isUATRefreshErrorResponse, isUATGrantSuccessResponse } from './types.js'
+import { fetchNewAAT, validateAAT, fetchNewUAT, validateUAT, refreshUAT, revokeAccessToken } from './requests.js'
+import type { AAT, UAT } from './types.js'
+import { isAATValidationSuccessResponse, isUATValidationErrorResponse, isUATRefreshErrorResponse } from './types.js'
 
 import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertUsers } from '../../db/queries/twitchauth.js'
-
-import { TwitchOAuth } from './classes/twitch.js'
 
 /**
  * Retrieves the OAuth2 Application Access Token from the Database and validates it with Twitch.
@@ -110,35 +106,18 @@ export async function initUATs(): Promise<void> {
  * @returns {Promise<UAT|undefined>} - The Twitch OAuth2 User Access Token data,
  * or undefined if token retrieval fails.
  */
-export async function fetchUAT(code: string): Promise<UAT | undefined> {
+export async function getAccessTokenFromAuthCode(code: string): Promise<UAT | undefined> {
 
-    const tokenRequest: UATGrantRequest = {
-        client_id: `${twitchConfig.clientId}`,
-        client_secret: `${twitchConfig.clientSecret}`,
-        code: `${code}`,
-        grant_type: 'authorization_code',
-        redirect_uri: TwitchOAuth.getAuthRedirectUri()
-    }
+    const apiResponse = await fetchNewUAT(code)
+    if(!apiResponse) return undefined
 
-    return await fetch(`https://id.twitch.tv/oauth2/token`, {
-        method: 'POST',
-        body: new URLSearchParams(tokenRequest)
-    }).then(async (res) => {
-
-        const obtainmentTimestamp = Date.now() / 1000
-        const twitchResponse = await res.json()
-
-        if(isUATGrantSuccessResponse(twitchResponse)) {
-            return { ...twitchResponse, obtainment_timestamp: obtainmentTimestamp }
-        }
-
-        return undefined
-    })
+    const obtainmentTimestamp = Date.now() / 1000
+    return { ...apiResponse, obtainment_timestamp: obtainmentTimestamp}
 
 }
 
 
-export async function upsertUserOAuth(twitchTokenData: UAT, userID: string, obtainmentTimestamp: number): Promise<InsertResult[] | void> {
+export async function upsertUserOAuth(twitchTokenData: UAT, userID: string): Promise<InsertResult[] | void> {
 
     // If the user already has a twitch access / refresh token recorded in our database, send a revocation request to Twitch
     const oldAccessToken = await getUATForUser(userID)
@@ -156,7 +135,7 @@ export async function upsertUserOAuth(twitchTokenData: UAT, userID: string, obta
         access_token: twitchTokenData.access_token,
         refresh_token: twitchTokenData.refresh_token,
         scopes: JSON.stringify(twitchTokenData.scope),
-        obtainment_timestamp: obtainmentTimestamp
+        obtainment_timestamp: twitchTokenData.obtainment_timestamp
 
     }).catch((upsert_err) => {
 

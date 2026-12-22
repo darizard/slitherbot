@@ -1,7 +1,10 @@
 import { twitchConfig } from '../../config.js'
 
+import { TwitchOAuth } from './classes/twitch.js'
+
 import type { AATGrantSuccessResponse, 
               AATValidationSuccessResponse, AATValidationErrorResponse, 
+              UATGrantRequest, UATGrantSuccessResponse,
               UATValidationSuccessResponse, UATValidationErrorResponse,
               UATRefreshRequest, UATRefreshSuccessResponse, UATRefreshErrorResponse,
               TokenValidationSuccessResponse, TokenValidationErrorResponse,
@@ -9,6 +12,7 @@ import type { AATGrantSuccessResponse,
 import { isTokenValidationSuccessResponse, isTokenValidationErrorResponse,
          isAATGrantSuccessResponse,
          isAATValidationSuccessResponse, isAATValidationErrorResponse,
+         isUATGrantSuccessResponse,
          isUATValidationSuccessResponse, isUATValidationErrorResponse,
          isUATRefreshSuccessResponse, isUATRefreshErrorResponse,
          isTokenRevokeErrorResponse } from './types.js'
@@ -62,6 +66,28 @@ export async function validateAAT(accessToken: string): Promise<AATValidationRes
                   `Are you calling the correct method?`)
     return undefined
     
+}
+
+export async function fetchNewUAT(authCode: string): Promise<UATGrantSuccessResponse | undefined> {
+
+    const apiRequest: UATGrantRequest = {
+        client_id: `${twitchConfig.clientId}`,
+        client_secret: `${twitchConfig.clientSecret}`,
+        code: `${authCode}`,
+        grant_type: 'authorization_code',
+        redirect_uri: TwitchOAuth.getAuthRedirectUri()
+    }
+
+    return await fetch(`https://id.twitch.tv/oauth2/token`, {
+        method: 'POST',
+        body: new URLSearchParams(apiRequest)
+    }).then(async (res) => {
+
+        const twitchResponse = await res.json()
+        return isUATGrantSuccessResponse(twitchResponse) ? twitchResponse : undefined
+
+    })
+
 }
 
 type UATValidationResponse = UATValidationSuccessResponse | UATValidationErrorResponse

@@ -60,10 +60,10 @@ export async function requiresLogin(userId: string | undefined): Promise<boolean
 
 }
 
-export async function setLoginRequiredValue(twitchId: string, required: boolean): Promise<UpdateResult> {
+export async function setLoginRequired(twitchId: string, isRequired: boolean): Promise<UpdateResult> {
 
     return await db.updateTable('SlitherIDs')
-                    .set('require_login', required ? 1 : 0)
+                    .set('require_login', isRequired ? 1 : 0)
                     .where('twitch_id', '=', twitchId)
                     .executeTakeFirst()
 

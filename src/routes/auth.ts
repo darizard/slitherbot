@@ -6,7 +6,7 @@ import bodyParser from 'body-parser'
 import { verifyTwitchOAuthRedirect } from '../middleware/twitchauth.js'
 
 // Internal logic modules
-import { setupNewSlitherUser } from '../services/slitherauth.js'
+import { setupNewUser } from '../services/auth/operations.js'
 import { addSlitherTokenCookie, signSlitherToken, verifySlitherToken } from '../services/slitherauth.js'
 import { GoogleOAuth } from '../services/oauth/classes/google.js'
 import { TwitchOAuth } from '../services/oauth/classes/twitch.js'
@@ -90,7 +90,7 @@ authRouter.get('/twitch/oauth/redir', verifyTwitchOAuthRedirect,  async (req, re
 
 	// TODO: User might not be new. Review auth logic to see if additional checks are required, and at least update this method's
 	// name to be more semantic with the logic of the application.
-	const twitchId = await setupNewSlitherUser(req.query[`code`] as string)
+	const twitchId = await setupNewUser(req.query[`code`] as string)
 	if(!twitchId) return res.sendStatus(204)
 
 	// To this point, we have acquired Twitch tokens for the given user. Sign our Slither authentication tokens and issue cookies.

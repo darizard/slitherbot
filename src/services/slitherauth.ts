@@ -3,50 +3,11 @@
  **********************************************************************************************************************/
 
 import type { Response } from 'express'
-import fs from 'fs'
 import { SignJWT, jwtVerify } from 'jose'
 
-import { appConfig } from '../config.js'
-
-import { createAlertsToken } from './eventalertsclient.js'
-import { subToEvent } from './eventsubclient.js'
 import { getSecret } from './secrets.js'
-import { fetchUAT, upsertUserOAuth } from './oauth/oauth.js'
-import { validateUAT } from './oauth/requests.js'
-
-import { SlitherEventSub } from '../classes/eventsub.js'
 
 import type { SlitherTokenType } from '../types/authtypes.js'
-import { isUATValidationErrorResponse } from './oauth/types.js'
-
-import slitherauthsql from '../db/queries/slitherauth.js'
-import eventsubsql from '../db/queries/eventsub.js'
-
-export async function setupNewSlitherUser(twitchAuthCode: string): Promise<string | undefined> {
-
-    // We have received an Authorization Code from Twitch that we can use to obtain a User Access Token for a user wanting to use
-    // SlitherBot. We can send our response to Twitch. POST the auth code to https://id.twitch.tv/oauth2/token with query params:
-    // { client_id, client_secret, code, grant_type, redirect_uri }
-    const twitchTokenData = await fetchUAT(twitchAuthCode)
-    if(!twitchTokenData) return undefined
-    const obtainmentTimestamp = Date.now()
-
-    // Immediately validate the access token to get the userID from Twitch
-    const validationResponse = await validateUAT(twitchTokenData.access_token)
-    if(!validationResponse || isUATValidationErrorResponse(validationResponse)) return undefined
-    const twitchId = validationResponse.user_id
-    
-    // Store Twitch access tokens in the database. This function will print a log message to the console in case of a DB error.
-    // Also if we already have an old user access token, be a good client and send a revocation request to Twitch
-    // We have already received and validated the access tokens as part of the OAuth flow so in the event of an error, keep going.
-    await upsertUserOAuth(twitchTokenData, twitchId, obtainmentTimestamp)
-
-    // Now register the user with Slither. If the user's twitch ID is already mapped to an alerts token, treat this as a simple login
-    // and move on to issuing cookies
-    await registerSlitherUser(twitchId)
-    
-    return twitchId
-}
 
 // Issue an access token based on the provided SlitherBot refresh token
 export async function refreshSlitherAccessToken(refreshToken: string): Promise<{ accessToken: string | undefined, userId: string } | undefined> {
@@ -58,31 +19,6 @@ export async function refreshSlitherAccessToken(refreshToken: string): Promise<{
 
     return { accessToken: accessToken, userId: userId }
     
-}
-
-// Called as a follow-up to a completed twitch User Access Token OAuth flow. Need to add the user
-// into the SlitherIDs table if necessary. Afterward, return a JWT containing the payload argument 
-// signed with the secret from jwtConfig
-export async function registerSlitherUser(userId: string): Promise<void | null> {
-
-    await createAlertsToken(userId)
-
-    // Now that the user has been logged in, subscribe to all nonexisting required subscriptions for that user.
-    const existingSubTypes: Set<string> = new Set<string>()
-    const subsForUser = await eventsubsql.getSubscriptionsForUsers(userId)
-    subsForUser.forEach((sub) => { existingSubTypes.add(sub.type) })
-
-    SlitherEventSub.getRequiredUserSubscriptions(userId).forEach(async (requiredSub) => {
-        if(!existingSubTypes.has(requiredSub.type) && !await subToEvent(requiredSub.type, requiredSub.channel_id)) {
-            console.error(`Error upserting newly registered user's required EventSub user event types for userId ${userId}`)
-        }
-    })
-
-    void fs.promises.mkdir(`${appConfig.appPath}/resources/alertmedia/${userId}`, { recursive: true} )
-
-    // If this is a re-registration, set login required to false
-	await slitherauthsql.setLoginRequiredValue(userId, false)
-
 }
 
 export async function signSlitherToken(userId: string, tokenType: SlitherTokenType): Promise<string | undefined> {
