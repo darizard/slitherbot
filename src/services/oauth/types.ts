@@ -103,6 +103,7 @@ export type UAT = {
     refresh_token: string
     scope: string[]
     token_type: 'bearer'
+    channel_id: string
 }
 
 export function isUAT(obj: unknown): obj is UAT {
@@ -114,6 +115,7 @@ export function isUAT(obj: unknown): obj is UAT {
         && 'refresh_token' in obj && typeof obj.refresh_token === 'string'
         && 'scope' in obj && Array.isArray(obj.scope) && obj.scope.every(item => typeof item === 'string')
         && 'token_type' in obj && obj.token_type === 'bearer'
+        && 'channel_id' in obj && typeof obj.channel_id === 'string'
     )
 }
 

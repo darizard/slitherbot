@@ -5,6 +5,15 @@ import { TwitchOAuth } from '../services/oauth/classes/twitch.js'
 // Internal TS types and runtime type guards
 import { isOAuthRedirectSuccessQuery, isOAuthRedirectErrorQuery  } from '../services/oauth/types.js'
 
+/**
+ * Receive auth code from Twitch along with a state value which this function attempts to verify.
+ * If successful, calls the next Express funtion.
+ * Otherwise, sends a 204 response and prints an error to server console.
+ * 
+ * @param req - Express request object. Its query contain a valid 'state' property.
+ * @param res - Express response object.
+ * @param next - Next function in the Express middleware chain
+ */
 export const verifyTwitchOAuthRedirect: RequestHandler = (req, res, next) => {
     
         if(!('state' in req.query) || typeof req.query['state'] !== 'string') {
@@ -29,6 +38,8 @@ export const verifyTwitchOAuthRedirect: RequestHandler = (req, res, next) => {
             res.sendStatus(204)
             
         } else {
+
             next()
+
         }
 }
