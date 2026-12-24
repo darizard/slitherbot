@@ -5,7 +5,7 @@ import express from 'express'
 import { verifyTwitchOAuthRedirect } from '../middleware/twitchauth.js'
 
 // Internal logic modules
-import { accessTokenExchange, registerTwitchUserOAuth, registerSlitherUser } from '../services/oauth/oauth.js'
+import { accessTokenExchange, saveTwitchTokens, registerSlitherUser } from '../services/oauth/oauth.js'
 import { addSlitherTokenCookie, signSlitherToken } from '../services/slitherauth.js'
 import { GoogleOAuth } from '../services/oauth/classes/google.js'
 import { TwitchOAuth } from '../services/oauth/classes/twitch.js'
@@ -53,12 +53,16 @@ oauthRouter.get('/twitch/token', verifyTwitchOAuthRedirect,  async (req, res) =>
 	// TODO: User might not be new. Review auth logic to see if additional checks are required, and at least update this method's
 	// name to be more semantic with the logic of the application.
 	const userToken = await accessTokenExchange(req.query[`code`] as string)
-	if(!userToken) return res.sendStatus(204)
+	if(!userToken)  {
+		console.error(`Auth code to Access token exchange failed after Twitch OAuth Redirect URI callback.`)
+		return res.sendStatus(204)
+	}
 
-	// Store Twitch access tokens in the database. This function will print a log message to the console in case of a DB error.
-	// Also if we already have an old user access token, be a good client and send a revocation request to Twitch
-	// We have already received and validated the access tokens as part of the OAuth flow so in the event of an error, keep going.
-	await registerTwitchUserOAuth(userToken) // Ensure DB integrity w.r.t. Twitch OAuth data
+	// Store Twitch access token data in the database
+	await saveTwitchTokens(userToken)
+
+	// TODO: Connect the OAuth info with the currently logged-in user. For this to be implemented, we need to create an authentication
+	// system for Slither in general.
 
 	// Now register the user with Slither. If the user's twitch ID is already mapped to an alerts token, treat this as a simple login
 	// and move on to issuing cookies

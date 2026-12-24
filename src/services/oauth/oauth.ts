@@ -178,9 +178,13 @@ export async function registerSlitherUser(userId: string): Promise<void | null> 
 }
 
 /**
+ * Upserts a user's Twitch OAuth data into the database.
  * 
+ * @param {UAT} twitchTokenData - Twitch User Access Token obtainment data
+ * @returns {Promise<InsertResult[] | void>} - An array of the DB insert results if successful,
+ * otherwise void.
  */
-export async function registerTwitchUserOAuth(twitchTokenData: UAT): Promise<InsertResult[] | void> {
+export async function saveTwitchTokens(twitchTokenData: UAT): Promise<InsertResult[] | void> {
 
     const channelId = twitchTokenData.channel_id
 
@@ -207,7 +211,7 @@ export async function registerTwitchUserOAuth(twitchTokenData: UAT): Promise<Ins
         // TODO: Elevate this error as it indicates an internal issue with our database
         console.log(`Error during upsert of Twitch UserAccessToken: ${JSON.stringify(upsert_err)}`)
         return
-        
+
     })
 
 }
