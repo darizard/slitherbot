@@ -40,12 +40,14 @@ oauthRouter.get('/twitch/start', (_req, res) => {
 /**
  * **GET /slither/oauth/twitch/token**
  * 
- * Twitch OAuth redirect URI. A valid request from Twitch will contain an authorization code which
+ * Twitch OAuth redirect URI. A valid request from Twitch will contain code and state params. The code
  * can be exchanged for a User Access Token. Route will fetch this token from the Twitch OAuth API
  * and store it in DB, then will issue secure auth browser cookies to the user and redirect to home.
+ * The state should match the state from the request that was sent to initiate the OAuth flow. This method
+ * also verifies that the state is valid before proceeding with retrieving an access token.
  * 
  * @route GET /slither/oauth/twitch/token
- * @param req - Express request including a `code` property in its query.
+ * @param req - Express request including `code` and `state` properties in its query.
  * @param res - Express response. Adds auth cookies and redirects the user to the Slither home page.
  */
 oauthRouter.get('/twitch/token', verifyTwitchOAuthRedirect,  async (req, res) => {
@@ -95,6 +97,17 @@ oauthRouter.get('/google/start', (_req, res) => {
 
 })
 
+/**
+ * **GET /slither/oauth/google/token**
+ * 
+ * Google OAuth redirect URI. A valid request from Google will contain authorization code and state value
+ * query params. The authorization code can be exchanged for access tokens through Google's OAuth2 system
+ * and the state value must be verified to guard against CSRF attacks.
+ * 
+ * @route GET /slither/oauth/google/token
+ * @param req - Express request including `code` and `session.state` properties in its query.
+ * @param res - Express response. Adds auth cookies and redirects the user to the Slither home page.
+ */
 oauthRouter.get('/google/token', /*verifyGoogleOAuthRedirect,*/ async (_req, res) => {
 
     // TODO: Process the Google OAuth Redirect request with authorization code.
