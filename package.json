@@ -25,6 +25,7 @@
     "mysql": "^2.18.1",
     "mysql2": "^3.17.1",
     "path": "^0.12.7",
+    "ulidx": "^2.4.1",
     "ws": "^8.20.0",
     "zod": "^4.3.6"
   },
@@ -34,6 +35,8 @@
   "scripts": {
     "dev": "concurrently \"nodemon\" \"tsc --project tsconfig.client.json --watch\"",
     "build": "tsc && tsc --project tsconfig.client.json && npx kysely-codegen && rm -r built/views && cp src/views built -r",
+    "db-codegen": "node --env-file=.env.insecure -e \"require('child_process').execFileSync('npx', ['kysely-codegen', '--dialect=mysql', '--env-file=' + process.env.SECURE_ENV_PATH], { stdio: 'inherit', shell: true })\"",
+    "migrate": "npx kysely migrate latest && npx kysely-codegen",
     "start": "export NVM_DIR=\"$HOME/.nvm\"; [ -s \"$NVM_DIR/nvm.sh\" ] && . \"$NVM_DIR/nvm.sh\"; nvm run ./built/server.js",
     "test": "vitest"
   },
@@ -54,6 +57,7 @@
     "concurrently": "^10.0.3",
     "globals": "^17.3.0",
     "kysely-codegen": "^0.20.0",
+    "kysely-ctl": "^0.22.0",
     "nodemon": "^3.1.14",
     "supertest": "^7.2.2",
     "tsx": "^4.21.0",

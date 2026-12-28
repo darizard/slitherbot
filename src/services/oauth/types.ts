@@ -22,8 +22,7 @@ export function isTokenValidationErrorResponse(obj: unknown): obj is TokenValida
 
 export type AAT = {
     access_token: string
-    expires_in: number
-    obtainment_timestamp: number
+    expires_at: number
     token_type: 'bearer'
 }
 
@@ -33,8 +32,7 @@ export function isAAT(obj: unknown): obj is AAT {
     return (
         typeof obj === 'object' && obj !== null
         && 'access_token' in obj && typeof obj.access_token === 'string'
-        && 'expires_in' in obj && typeof obj.expires_in === 'number'
-        && 'obtainment_timestamp' in obj && typeof obj.obtainment_timestamp === 'number'
+        && 'expires_at' in obj && typeof obj.expires_at === 'number'
         && 'token_type' in obj && obj.token_type === 'bearer'
     )    
 }

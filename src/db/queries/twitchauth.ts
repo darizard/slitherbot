@@ -11,14 +11,13 @@ import { AAT } from '../../services/oauth/types.js'
 export async function getAAT(): Promise<AAT | undefined> {
 
     try {
-        const dbResult = await db.selectFrom('AppInfo')
+        const dbResult = await db.selectFrom('AppOAuth')
             .selectAll()
             .executeTakeFirst()
 
         return { 
-            access_token: dbResult?.app_access_token ?? '', 
-            expires_in: dbResult?.expires_in ?? -1, 
-            obtainment_timestamp: dbResult?.obtainment_timestamp?? -1,
+            access_token: dbResult?.twitch_app_token ?? '', 
+            expires_at: dbResult?.twitch_token_expires_at ?? 0,
             token_type: `bearer`
         }
         
@@ -31,35 +30,19 @@ export async function getAAT(): Promise<AAT | undefined> {
 
 export async function updateAAT(token: AAT): Promise<UpdateResult> {
 
-    return await db.updateTable('AppInfo')
-        .set({ app_access_token: token.access_token,
-               expires_in: token.expires_in,
-               obtainment_timestamp: Date.now()
+    return await db.updateTable('AppOAuth')
+        .set({ twitch_app_token: token.access_token,
+               twitch_token_expires_at: token.expires_at
          })
         .executeTakeFirst()
 
 }
 
-// Get all db info on users for whom we have a Twitch User Refresh Token
-export async function getActiveUsers(): Promise<Selectable<DB['Users']>[]> {
-
-    return await db.selectFrom('Users')
-        .selectAll()
-        .select((builder) => [
-            jsonArrayFrom(
-                builder.selectFrom('Users').select('scopes')
-            ).as('Users')
-        ])
-            .where('refresh_token', '!=', '')
-        .execute()
-
-}
-
 export async function getActiveChannels(): Promise<string[]> {
 
-    const objArr = await db.selectFrom('Users')
+    const objArr = await db.selectFrom('Channels')
                             .select('channel_id')
-                                .where('refresh_token', '!=', '')
+                                .where('twitch_refresh_token', '!=', '')
                             .execute()
 
     const strArr: string[] = []
@@ -67,41 +50,41 @@ export async function getActiveChannels(): Promise<string[]> {
     return strArr
 }
 
-export async function getUserOAuthChannelTokens(tokens?: string[] | string): Promise<Pick<Selectable<DB['Users']>, 'access_token' | 'refresh_token' | 'channel_id'>[]> {
+export async function getUserOAuthChannelTokens(tokens?: string[] | string): Promise<Pick<Selectable<DB['Channels']>, 'twitch_access_token' | 'twitch_refresh_token' | 'channel_id'>[]> {
 
-    let UATquery = db.selectFrom('Users')
+    let UATquery = db.selectFrom('Channels')
         .select('channel_id')
-        .select('access_token')
-        .select('refresh_token')
+        .select('twitch_access_token')
+        .select('twitch_refresh_token')
         
     if(Array.isArray(tokens)) {
-        UATquery = UATquery.where('access_token', 'in', tokens)
+        UATquery = UATquery.where('twitch_access_token', 'in', tokens)
     } else if (typeof tokens === 'string') {
-        UATquery = UATquery.where('access_token', '=', tokens)
+        UATquery = UATquery.where('twitch_access_token', '=', tokens)
     } else {
-        UATquery = UATquery.where('access_token', '!=', '')
+        UATquery = UATquery.where('twitch_access_token', 'is', null)
     }
         
     return await UATquery.execute()
 }
 
-export async function getAllUATs(): Promise<Pick<Selectable<DB['Users']>, 'channel_id' | 'access_token' | 'refresh_token'>[]> {
+export async function getAllUATs(): Promise<Pick<Selectable<DB['Channels']>, 'channel_id' | 'twitch_access_token' | 'twitch_refresh_token'>[]> {
 
-    return await db.selectFrom('Users')
+    return await db.selectFrom('Channels')
         .select('channel_id')
-        .select('access_token')
-        .select('refresh_token')
-        .where('access_token', '!=', '')
+        .select('twitch_access_token')
+        .select('twitch_refresh_token')
+        .where('twitch_access_token', 'is not', null)
         .execute()
 
 }
 
-export async function getUATForUser(userId: string): Promise<string | undefined> {
+export async function getUATForUser(userId: string): Promise<string | null | undefined> {
 
-    return (await db.selectFrom('Users')
-        .select('access_token')
+    return (await db.selectFrom('Channels')
+        .select('twitch_access_token')
         .where('channel_id', '=', userId)
-        .executeTakeFirst())?.access_token
+        .executeTakeFirst())?.twitch_access_token
 
 }
 
@@ -109,46 +92,29 @@ export async function clearUATs(channelIds: string[] | string) {
 
     channelIds = Array.isArray(channelIds) ? channelIds : [channelIds]
 
-    return await db.updateTable('Users')
+    return await db.updateTable('Channels')
         .set({
-            access_token: '',
-            refresh_token: '',
-            expires_in: -1,
-            obtainment_timestamp: -1
+            twitch_access_token: null,
+            twitch_refresh_token: null,
+            twitch_access_token_expires_at: 0
         })
         .where('channel_id', 'in', channelIds)
         .execute()
 
 }
 
-export async function getFullUserByChannelId(channelId: string): Promise<Selectable<DB['Users']> | undefined> {
+// TODO: Continue migration-focused Refactor from here. Specifically calculate the expiration at all call sites
+// and ensure user_id is provided. Potentially refactor the related queries and/or methods if adding user_id
+// would introduce any issues.
+export async function upsertChannels(channels: Insertable<DB['Channels']>[] | Insertable<DB['Channels']>) {
 
-    return await db.selectFrom('Users')
-        .selectAll()
-        .where('channel_id', '=', channelId)
-        .executeTakeFirst()
-
-}
-
-export async function getLimitedUserByChannelId(channelId: string): Promise<Pick<Selectable<DB['Users']>, 'channel_id' | 'scopes'> | undefined> {
-
-    return await db.selectFrom('Users')
-        .select(['channel_id', 'scopes'])
-        .where('channel_id', '=', channelId)
-        .executeTakeFirst()
-
-}
-
-export async function upsertUsers(users: Insertable<DB['Users']>[] | Insertable<DB['Users']>) {
-
-    return await db.insertInto('Users')
-        .values(users)
+    return await db.insertInto('Channels')
+        .values(channels)
         .onDuplicateKeyUpdate({
-            access_token: sql`VALUES(access_token)`,
-            scopes: sql`VALUES(scopes)`,
-            expires_in: sql`VALUES(expires_in)`,
-            obtainment_timestamp: sql`VALUES(obtainment_timestamp)`,
-            refresh_token: sql`VALUES(refresh_token)`
+            user_id: sql`VALUES(user_id)`,
+            twitch_access_token: sql`VALUES(access_token)`,
+            twitch_access_token_expires_at: sql`VALUES(expires_at)`,
+            twitch_refresh_token: sql`VALUES(refresh_token)`
         })
     .execute()
 

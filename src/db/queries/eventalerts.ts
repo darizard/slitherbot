@@ -11,7 +11,7 @@ import type { SubscriptionType } from '../../types/eventsubtypes.js'
 export async function initEventAlerts(): Promise<void> {
 
     const eventSubs = await db.selectFrom('EventSubs')
-                        .select(['type', 'id'])
+                        .select(['type', 'sub_id'])
                         .execute()
 
     const vals: {sub_id: string, audio_volume: number, category: EventAlertCategory | null}[] = []
@@ -19,7 +19,7 @@ export async function initEventAlerts(): Promise<void> {
         const category = SlitherEventAlerts.eventToCategoryMap.get(eventSub.type as SubscriptionType) ?? null
         if(!category) return
         vals.push({
-            sub_id: eventSub.id,
+            sub_id: eventSub.sub_id,
             audio_volume: 20,
             category: category
         })
@@ -38,7 +38,7 @@ export async function getUserAlerts(twitchId: string | undefined): Promise<Event
 
     const joinQuery = db.selectFrom('EventAlerts')
                     .selectAll('EventAlerts')
-                    .leftJoin('EventSubs', 'EventSubs.id', 'EventAlerts.sub_id')
+                    .leftJoin('EventSubs', 'EventSubs.sub_id', 'EventAlerts.sub_id')
                     .selectAll('EventSubs')
                     .as('joinQuery')
 
@@ -97,15 +97,15 @@ export async function getFriendlyFileName(filename: string): Promise<string | nu
 
 }
 
-export async function getAllUserMediaData(): Promise<{ active_file: string | null, channel_id: string }[] > {
+export async function getAllUserMediaData(): Promise<{ active_file: string | null, channel_id: string | null }[] > {
 
     const audioFiles = db.selectFrom('EventAlerts')
-        .innerJoin('EventSubs', 'EventSubs.id', 'EventAlerts.sub_id')
+        .innerJoin('EventSubs', 'EventSubs.sub_id', 'EventAlerts.sub_id')
         .select(['EventAlerts.audio_file as active_file', 'EventSubs.channel_id'])
         .where('EventAlerts.audio_file', 'is not', null)
 
     const imageFiles = db.selectFrom('EventAlerts')
-        .innerJoin('EventSubs', 'EventSubs.id', 'EventAlerts.sub_id')
+        .innerJoin('EventSubs', 'EventSubs.sub_id', 'EventAlerts.sub_id')
         .select(['EventAlerts.image_file as active_file', 'EventSubs.channel_id'])
         .where('EventAlerts.image_file', 'is not', null)
 

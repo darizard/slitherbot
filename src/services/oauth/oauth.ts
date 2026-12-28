@@ -12,7 +12,7 @@ import { fetchNewAAT, validateAAT, fetchNewUAT, validateUAT, refreshUAT, revokeA
 import type { AAT, UAT, UATGrantSuccessResponse } from './types.js'
 import { isAATValidationSuccessResponse, isUATValidationErrorResponse, isUATRefreshErrorResponse } from './types.js'
 
-import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertUsers } from '../../db/queries/twitchauth.js'
+import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertChannels } from '../../db/queries/twitchauth.js'
 import { getSubscriptionsForUsers } from '../../db/queries/eventsub.js'
 import { setLoginRequired } from '../../db/queries/slitherauth.js'
 
@@ -40,12 +40,12 @@ export async function getValidatedAAT(): Promise<AAT | undefined> {
     // with the new app token. Return the App Access Token object.
     const AATResponse = await fetchNewAAT()
     if(!AATResponse) return undefined
-    const obtainmentTimestamp = Date.now() / 1000
+    const expiresAt = Math.floor(Date.now() / 1000) + AATResponse.expires_in
 
     // TODO: Test App Access Token validation and ensure Twitch is returning a response with null values
     // in user_id, scopes, and login fields instead of just omitting them, and write validateAAT() accordingly
     if(!await validateAAT(AATResponse.access_token)) return undefined
-    const newAAT: AAT = { ...AATResponse, obtainment_timestamp: obtainmentTimestamp }
+    const newAAT: AAT = { ...AATResponse, expires_at: expiresAt }
 
     const tokenUpdateResult = await updateAAT(newAAT)
     if(tokenUpdateResult.numChangedRows && tokenUpdateResult.numChangedRows > 0n) return newAAT
@@ -86,7 +86,7 @@ export async function initUATs(): Promise<void> {
 
     })
 
-    if(refreshedUATs.length > 0) await upsertUsers(refreshedUATs)
+    if(refreshedUATs.length > 0) await upsertChannels(refreshedUATs)
 
     /*
     * Access token could not be refreshed. This could be because the user
@@ -197,14 +197,12 @@ export async function saveTwitchTokens(twitchTokenData: UAT): Promise<InsertResu
 
     // A simple server-side error message is sufficient if there is any error response in token revocation.
     // Continue on to updating the database.
-    return await upsertUsers({
+    return await upsertChannels({
 
         channel_id: channelId,
-        expires_in: twitchTokenData.expires_in,
-        access_token: twitchTokenData.access_token,
-        refresh_token: twitchTokenData.refresh_token,
-        scopes: JSON.stringify(twitchTokenData.scope),
-        obtainment_timestamp: twitchTokenData.obtainment_timestamp
+        twitch_access_token_expires_at: twitchTokenData.expires_in,
+        twitch_access_token: twitchTokenData.access_token,
+        twitch_refresh_token: twitchTokenData.refresh_token,
 
     }).catch((upsert_err) => {
 

@@ -15,7 +15,7 @@ export async function getAllSubs(): Promise<Set<SlitherEventSubscription>> {
             channel_id: dbSub.channel_id,
             type: dbSub.type as SubscriptionType,
             version: dbSub.version,
-            id: dbSub.id
+            sub_id: dbSub.sub_id
         })
     })
     return typedSubs
@@ -26,7 +26,7 @@ export async function getUserSubscriptions(twitchId?: string): Promise<Set<Slith
     let subsQuery = db.selectFrom('EventSubs')
         .selectAll()
 
-    if(twitchId === undefined) subsQuery = subsQuery.where('channel_id', '!=', '.')
+    if(twitchId === undefined) subsQuery = subsQuery.where('channel_id', 'is not', null)
     else subsQuery = subsQuery.where('channel_id', '=', twitchId)
 
     const queryResult = await subsQuery.execute()
@@ -37,7 +37,7 @@ export async function getUserSubscriptions(twitchId?: string): Promise<Set<Slith
             channel_id: dbSub.channel_id,
             type: dbSub.type as SubscriptionType,
             version: dbSub.version,
-            id: dbSub.id
+            sub_id: dbSub.sub_id
         })
     })
     return typedSubs
@@ -47,14 +47,14 @@ export async function getAllAppSubscriptions(): Promise<Set<SlitherEventSubscrip
 
     const allSubs = await db.selectFrom('EventSubs')
         .selectAll()
-            .where('channel_id', '=', '.')
+            .where('channel_id', 'is', null)
         .execute()
 
     const typedSubs: Set<SlitherEventSubscription> = new Set()
     allSubs.forEach((dbSub) => {
         typedSubs.add({
-            channel_id: '.',
-            id: dbSub.id,
+            channel_id: null,
+            sub_id: dbSub.sub_id,
             type: dbSub.type as SubscriptionType,
             version: dbSub.version
         })
@@ -76,7 +76,7 @@ export async function getSubscriptionsForUsers(userIds: string |string[]): Promi
             channel_id: dbSub.channel_id,
             type: dbSub.type as SubscriptionType,
             version: dbSub.version,
-            id: dbSub.id
+            sub_id: dbSub.sub_id
         })
     })
     return typedSubs
@@ -89,7 +89,7 @@ export async function upsertEventSub(subs: Insertable<DB['EventSubs']> | Inserta
     return await db.insertInto('EventSubs')
                     .values(subs)
                         .onDuplicateKeyUpdate({
-                            id: sql`VALUES(id)`
+                            sub_id: sql`VALUES(sub_id)`
                         })
                     .execute()
 
@@ -98,8 +98,8 @@ export async function upsertEventSub(subs: Insertable<DB['EventSubs']> | Inserta
 export async function getUserEventSubIds(filter?: Partial<Selectable<DB['EventSubs']>>): Promise<(string | null)[] | undefined> {
     
     let query = db.selectFrom('EventSubs')
-                    .select('id')
-                        .where('channel_id', '!=', '.')
+                    .select('sub_id')
+                        .where('channel_id', 'is not', null)
     
     let result
     if(filter) {
@@ -114,7 +114,7 @@ export async function getUserEventSubIds(filter?: Partial<Selectable<DB['EventSu
 
     const arr: (string | null)[] = []
     result.forEach((item) => {
-        arr.push(item.id)
+        arr.push(item.sub_id)
     })
     return arr
 
@@ -123,7 +123,7 @@ export async function getUserEventSubIds(filter?: Partial<Selectable<DB['EventSu
 export async function deleteEventSub(subId: string): Promise<boolean> {
 
     return await db.deleteFrom('EventSubs')
-                    .where('id', '=', subId)
+                    .where('sub_id', '=', subId)
                     .executeTakeFirst()
                     .then((result) => {
 
@@ -137,7 +137,7 @@ export async function getSubById(subId: string): Promise<Selectable<DB['EventSub
 
     return await db.selectFrom('EventSubs')
                     .selectAll()
-                    .where('id', '=', subId)
+                    .where('sub_id', '=', subId)
                     .executeTakeFirst()
 
 }

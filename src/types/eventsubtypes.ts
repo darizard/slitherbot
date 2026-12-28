@@ -67,8 +67,8 @@ export type TwitchEventNotification = {
 //*******************TYPE USED BY DB********************/
 export type SlitherEventSubscription = {
 
-    id: string
-    channel_id: string
+    sub_id: string
+    channel_id: string | null
     type: SubscriptionType
     version: string
 

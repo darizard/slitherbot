@@ -62,9 +62,9 @@ export async function initialize(): Promise<void> {
 	const dbSubsMap = await eventsubsql.getAllSubs()
 		.then((allSubs) => {
 
-			const dbSubMap = new Map<{ channel_id: string, type: SubscriptionType }, string | null>()
+			const dbSubMap = new Map<{ channel_id: string | null, type: SubscriptionType }, string | null>()
 			allSubs.forEach((dbUserSub) => { 
-				dbSubMap.set({ channel_id: dbUserSub.channel_id, type: dbUserSub.type }, dbUserSub.id)
+				dbSubMap.set({ channel_id: dbUserSub.channel_id, type: dbUserSub.type }, dbUserSub.sub_id)
 			})
 			return dbSubMap
 
@@ -91,7 +91,7 @@ export async function initialize(): Promise<void> {
 	const dbSubsToUpsert = new Set<SlitherEventSubscription>()
 
 	twitchSubs.forEach((twitchSub) => {
-		let channelId = ''
+		let channelId: string | null = ''
 
 		// If sub is disabled on Twitch's end, handle disabled sub and return
 		if(twitchSub.status !== 'enabled') {
@@ -99,7 +99,7 @@ export async function initialize(): Promise<void> {
 			return
 		} 
 		// Set channel ID according to sub type
-		else if(EvtSub.isAppSubType(twitchSub.type)) { channelId = '.' } 
+		else if(EvtSub.isAppSubType(twitchSub.type)) { channelId = null } 
 		else if(EvtSub.isUserSubType(twitchSub.type)) { channelId = EvtSub.broadcasterOf(twitchSub.condition, twitchSub.type) }
 		// Handle [disabled/unsupported] sub and return if the sub type is unsupported
 		else {
@@ -122,7 +122,7 @@ export async function initialize(): Promise<void> {
 			
 			dbSubsToUpsert.add({
 				channel_id: channelId,
-				id: twitchSub.id,
+				sub_id: twitchSub.id,
 				type: twitchSub.type,
 				version: EvtSub.versionOf(twitchSub.type)
 			})
@@ -229,7 +229,7 @@ export async function handleUnexpectedMessage(req: express.Request, res: express
 }
 
 // Subscribe to User event if channelId is provided, otherwise subscribe to App event.
-export async function subToEvent(eventType: SubscriptionType, channelId: string): Promise<string | undefined> {
+export async function subToEvent(eventType: SubscriptionType, channelId: string | null): Promise<string | undefined> {
 
 	const appToken = await getValidatedAAT()
 	const reqHeaders = { 			
@@ -309,8 +309,8 @@ async function registerEventSub(requestBody: WebhookCallbackChallengeRequestBody
 	
 	if(EvtSub.isAppSubType(requestBody.subscription.type)) {
 		const dbSub = {
-			channel_id: '.',
-			id: requestBody.subscription.id,
+			channel_id: null,
+			sub_id: requestBody.subscription.id,
 			type: requestBody.subscription.type,
 			version: EvtSub.versionOf(requestBody.subscription.type)
 		}
@@ -327,7 +327,7 @@ async function registerEventSub(requestBody: WebhookCallbackChallengeRequestBody
 		}
 		
 		const dbSub = {
-			id: requestBody.subscription.id,
+			sub_id: requestBody.subscription.id,
 			channel_id: twitchId,
 			type: requestBody.subscription.type,
 			version: EvtSub.versionOf(requestBody.subscription.type)

@@ -107,7 +107,7 @@ export class SlitherEventSub {
     }
 
     // User-level events MUST contain the channelId or the returned object will be empty
-    static conditionOf(subType: SubscriptionType, channelId: string): EventSubCondition {
+    static conditionOf(subType: SubscriptionType, channelId: string | null): EventSubCondition {
         switch(subType) {
             // broadcaster_user_id only
             case 'channel.bits.use':
@@ -231,7 +231,7 @@ export class SlitherEventSub {
                     channel_id: channelId, 
                     type: alertSubType,
                     version: this.versionOf(alertSubType),
-                    id: ''
+                    sub_id: ''
                 })
             }
             for(let userMaintenanceType of this.#userMaintenanceTypes) {
@@ -239,7 +239,7 @@ export class SlitherEventSub {
                     channel_id: channelId, 
                     type: userMaintenanceType,
                     version: this.versionOf(userMaintenanceType),
-                    id: ''
+                    sub_id: ''
                 })
             }
         }
@@ -250,7 +250,7 @@ export class SlitherEventSub {
                 channel_id: '.', 
                 type: appMaintenanceType,
                 version: this.versionOf(appMaintenanceType),
-                id: ''
+                sub_id: ''
             })
         }
         return rtnSet
@@ -265,7 +265,7 @@ export class SlitherEventSub {
                 channel_id: channelId, 
                 type: alertSubType,
                 version: this.versionOf(alertSubType),
-                id: ''
+                sub_id: ''
             })
         }
         for(let userMaintenanceType of this.#userMaintenanceTypes) {
@@ -273,7 +273,7 @@ export class SlitherEventSub {
                 channel_id: channelId, 
                 type: userMaintenanceType,
                 version: this.versionOf(userMaintenanceType),
-                id: ''
+                sub_id: ''
             })
         }
         
