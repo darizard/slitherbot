@@ -2,6 +2,9 @@ import { InsertResult, UpdateResult } from 'kysely'
 import { QueryError } from 'mysql2'
 import { db } from '../database.js'
 
+// TODO: Refactor code away from using the SlitherIDs table and 
+// implement all other logic to use updated schema
+
 export async function getUserIDForRefreshToken(refreshToken: string): Promise<string | null | undefined> {
 
     return (await db.selectFrom('SlitherIDs')

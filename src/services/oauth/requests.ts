@@ -61,10 +61,6 @@ export async function validateAAT(accessToken: string): Promise<AATValidationRes
 
     if(!apiResponse) return undefined
     if(isAATValidationErrorResponse(apiResponse) || isAATValidationSuccessResponse(apiResponse)) return apiResponse
-
-    console.error(`AAT validation successful, but received an unexpected response object! `,
-                  `Are you calling the correct method?`)
-    return undefined
     
 }
 
@@ -106,10 +102,6 @@ export async function validateUAT(accessToken: string): Promise<UATValidationRes
 
     if(!apiResponse) return undefined
     if(isUATValidationErrorResponse(apiResponse) || isUATValidationSuccessResponse(apiResponse)) return apiResponse
-
-    console.error(`UAT validation successful, but received an unexpected response object! `,
-                  `Are you calling the correct method?`)
-    return undefined
     
 }
 

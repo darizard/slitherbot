@@ -96,10 +96,8 @@ export function isUATValidationSuccessResponse(obj: unknown): obj is UATValidati
 
 export type UAT = {
     access_token: string
-    expires_in: number
-    obtainment_timestamp: number
+    expires_at: number
     refresh_token: string
-    scope: string[]
     token_type: 'bearer'
     channel_id: string
 }
@@ -108,10 +106,8 @@ export function isUAT(obj: unknown): obj is UAT {
     return (
         typeof obj === 'object' && obj !== null
         && 'access_token' in obj && typeof obj.access_token === 'string'
-        && 'expires_in' in obj && typeof obj.expires_in === 'number'
-        && 'obtainment_timestamp' in obj && typeof obj.obtainment_timestamp === 'number'
+        && 'expires_at' in obj && typeof obj.expires_at === 'number'
         && 'refresh_token' in obj && typeof obj.refresh_token === 'string'
-        && 'scope' in obj && Array.isArray(obj.scope) && obj.scope.every(item => typeof item === 'string')
         && 'token_type' in obj && obj.token_type === 'bearer'
         && 'channel_id' in obj && typeof obj.channel_id === 'string'
     )

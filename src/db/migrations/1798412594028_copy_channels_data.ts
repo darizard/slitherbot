@@ -19,10 +19,11 @@ export async function up(db: Kysely<any>): Promise<void> {
 
 		channelsData.push({ channel_id: usersInitialRow['channel_id'],
 							user_id: ulid(),
-							twitch_access_token: usersInitialRow['access_token'],
-							twitch_refresh_token: usersInitialRow['refresh_token'],
+							twitch_access_token: usersInitialRow['access_token'] || null,
+							twitch_refresh_token: usersInitialRow['refresh_token'] || null,
 							twitch_access_token_expires_at: expirationSeconds
 		 })
+		 
 	}
 
 	await db.insertInto('Channels').values(channelsData).execute()

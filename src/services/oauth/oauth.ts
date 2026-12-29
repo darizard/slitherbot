@@ -13,6 +13,7 @@ import type { AAT, UAT, UATGrantSuccessResponse } from './types.js'
 import { isAATValidationSuccessResponse, isUATValidationErrorResponse, isUATRefreshErrorResponse } from './types.js'
 
 import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertChannels } from '../../db/queries/twitchauth.js'
+import { getUserIdForChannel } from '../../db/queries/identity.js'
 import { getSubscriptionsForUsers } from '../../db/queries/eventsub.js'
 import { setLoginRequired } from '../../db/queries/slitherauth.js'
 
@@ -60,7 +61,7 @@ export async function getValidatedAAT(): Promise<AAT | undefined> {
 export async function initUATs(): Promise<void> {
 
     // Successfully refreshed User Access Tokens will be updated in the DB
-    const refreshedUATs: UAT[] = []
+    const refreshedUATs: (UAT & { user_id: string })[] = []
     // User Access Tokens found to be invalid will be cleared from the DB
     const invalidChannelIds: string[] = []
 
@@ -68,18 +69,21 @@ export async function initUATs(): Promise<void> {
     const tokensToValidate = await getUserOAuthChannelTokens()
     tokensToValidate.forEach(async (token) => {
 
-        const validationResult = await validateUAT(token.access_token)
-        if(!validationResult) return
-        if(isUATValidationErrorResponse(validationResult)) {
+        const validationResult = token.twitch_access_token ? await validateUAT(token.twitch_access_token) : undefined
+        
+        if(!validationResult || isUATValidationErrorResponse(validationResult)) {
 
             // User Access Token invalid. Attempt to refresh.
-            const refreshResult = await refreshUAT(token.refresh_token)
-            if(!refreshResult) return
-            
-            if(isUATRefreshErrorResponse(refreshResult)) invalidChannelIds.push(token.channel_id)
-            else {
-                const obtainmentTimestamp = Date.now() / 1000
-                refreshedUATs.push({ ...refreshResult, obtainment_timestamp: obtainmentTimestamp, channel_id: token.channel_id })
+            const refreshResult = token.twitch_refresh_token ? await refreshUAT(token.twitch_refresh_token) : undefined
+            if(!refreshResult || isUATRefreshErrorResponse(refreshResult)) {
+                if(token.twitch_access_token || token.twitch_refresh_token) 
+                    invalidChannelIds.push(token.channel_id)
+            } else {
+
+                const { access_token, refresh_token, token_type, expires_in } = refreshResult
+                const expiresAt = Math.floor(Date.now() / 1000) + expires_in
+                
+                refreshedUATs.push({ access_token, refresh_token, token_type, expires_at: expiresAt, channel_id: token.channel_id, user_id: token.user_id })
             }   
             
         }
@@ -94,8 +98,7 @@ export async function initUATs(): Promise<void> {
     * the user changed their Twitch password. At this stage,
     * The user will need to re-consent to the Authorization Code Grant Flow process. 
     * 
-    * TODO:
-    * User should be able to delete their media from the server, but should not be
+    * TODO: User should be able to delete their media from the server, but should not be
     * able to upload media or otherwise change alert settings.
     * 
     * PLAN:
@@ -117,14 +120,10 @@ export async function initUATs(): Promise<void> {
  * @returns {Promise<UAT|undefined>} - The Twitch OAuth2 User Access Token data,
  * or undefined if token retrieval fails.
  */
-export async function getAccessTokenFromAuthCode(code: string): Promise<UATGrantSuccessResponse & { obtainment_timestamp: number } | undefined> {
+export async function getAccessTokenFromAuthCode(code: string): Promise<UATGrantSuccessResponse | undefined> {
 
-    const apiResponse = await fetchNewUAT(code)
-    if(!apiResponse) return undefined
-
-    const obtainmentTimestamp = Date.now() / 1000
-    return { ...apiResponse, obtainment_timestamp: obtainmentTimestamp}
-
+    return await fetchNewUAT(code)
+    
 }
 
 /**
@@ -147,8 +146,11 @@ export async function accessTokenExchange(twitchAuthCode: string): Promise<UAT |
     // Immediately validate the access token to get the userID from Twitch
     const validationResponse = await validateUAT(twitchTokenData.access_token)
     if(!validationResponse || isUATValidationErrorResponse(validationResponse)) return undefined
+
+    const { access_token, refresh_token, expires_in, token_type } = twitchTokenData
+    const expiresAt = Math.floor(Date.now() / 1000) + expires_in
     
-    return { ...twitchTokenData, channel_id: validationResponse.user_id }
+    return { access_token, refresh_token, token_type, expires_at: expiresAt, channel_id: validationResponse.user_id }
     
 }
 
@@ -187,6 +189,7 @@ export async function registerSlitherUser(userId: string): Promise<void | null> 
 export async function saveTwitchTokens(twitchTokenData: UAT): Promise<InsertResult[] | void> {
 
     const channelId = twitchTokenData.channel_id
+    const userId = await getUserIdForChannel(channelId)
 
     // If the user already has a twitch access / refresh token recorded in our database, send a revocation request to Twitch
     const oldAccessToken = await getUATForUser(channelId)
@@ -195,12 +198,18 @@ export async function saveTwitchTokens(twitchTokenData: UAT): Promise<InsertResu
         if(revokedError) console.error(`Error response from Access Token Revocation: ${JSON.stringify(revokedError)}`)
     }
 
+    if(!userId) {
+        console.error(`Could not retrieve user id for channel ${channelId} when saving Twitch OAuth tokens. Investigate.`)
+        return
+    }
+
     // A simple server-side error message is sufficient if there is any error response in token revocation.
     // Continue on to updating the database.
     return await upsertChannels({
 
         channel_id: channelId,
-        twitch_access_token_expires_at: twitchTokenData.expires_in,
+        user_id: userId,
+        twitch_access_token_expires_at: twitchTokenData.expires_at,
         twitch_access_token: twitchTokenData.access_token,
         twitch_refresh_token: twitchTokenData.refresh_token,
 

@@ -1,0 +1,23 @@
+import { type Kysely, sql } from 'kysely'
+
+// `any` is required here since migrations should be frozen in time. alternatively, keep a "snapshot" db interface.
+export async function up(db: Kysely<any>): Promise<void> {
+
+	await db.schema.createTable('UserSessions').ifNotExists()
+		.addColumn('refresh_token', 'char(32)', (col) => col.primaryKey())
+		.addColumn('user_id', 'char(26)')
+		.addColumn('family_id', 'char(26)')
+		.addColumn('expires_at', 'int4', (col) => col.unsigned())
+		.addColumn('created_at', 'int4', (col) => col.unsigned())
+		.addColumn('status', sql`enum('active', 'used', 'revoked')`, (col) => col.notNull().defaultTo('active'))
+		.execute()
+
+}
+
+// `any` is required here since migrations should be frozen in time. alternatively, keep a "snapshot" db interface.
+export async function down(db: Kysely<any>): Promise<void> {
+
+	await db.schema.dropTable('UserSessions').ifExists()
+		.execute()
+
+}

@@ -108,7 +108,7 @@ oauthRouter.get('/google/start', (_req, res) => {
  * @param req - Express request including `code` and `session.state` properties in its query.
  * @param res - Express response. Adds auth cookies and redirects the user to the Slither home page.
  */
-oauthRouter.get('/google/token', /*verifyGoogleOAuthRedirect,*/ async (_req, res) => {
+oauthRouter.get('/google/token', /*verifyGoogleOAuthRedirect,*/ async (_req, _res) => {
 
     // TODO: Process the Google OAuth Redirect request with authorization code.
     // Verify that the state is valid.
