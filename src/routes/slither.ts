@@ -10,7 +10,7 @@ import { alertMediaMulter } from '../middleware/eventalerts.js'
 import { authenticateSlitherUser } from '../middleware/slitherauth.js'
 
 // Services
-import { getHomePageData, saveAlertMedia } from '../services/slither.js'
+import { getHomePageData, saveAlertMedia } from '../services/slither/slither.js'
 import { getAlertMedia } from '../services/eventalertsclient.js'
 
 // Types

@@ -1,11 +1,11 @@
 import fs from 'fs'
 
-import { appConfig, hostConfig } from '../config.js'
+import { appConfig, hostConfig } from '../../config.js'
 
-import { getAlert, getUserAlerts, updateAlert } from '../db/queries/eventalerts.js'
-import { getAlertsTokenForUser } from '../db/queries/slitherauth.js'
+import { getAlert, getUserAlerts, updateAlert } from '../../db/queries/eventalerts.js'
+import { getAlertsTokenForUser } from '../../db/queries/slitherauth.js'
 
-import type { AlertPostReqBody, AlertUpdateData, EventAlertCategory, EventAlertDetails } from '../types/alerttypes.js'
+import type { AlertPostReqBody, AlertUpdateData, EventAlertCategory, EventAlertDetails } from '../../types/alerttypes.js'
 
 // Types for the service return value to ensure type safety between layers
 export interface HomePageData {
