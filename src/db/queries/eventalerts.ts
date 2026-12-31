@@ -39,7 +39,7 @@ export async function getUserAlerts(twitchId: string | undefined): Promise<Event
     const joinQuery = db.selectFrom('EventAlerts')
                     .selectAll('EventAlerts')
                     .leftJoin('EventSubs', 'EventSubs.sub_id', 'EventAlerts.sub_id')
-                    .selectAll('EventSubs')
+                    .select(['EventSubs.channel_id', 'EventSubs.type'])
                     .as('joinQuery')
 
     const result = await db.selectFrom(joinQuery)
