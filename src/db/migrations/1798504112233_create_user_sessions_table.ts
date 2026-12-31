@@ -5,10 +5,10 @@ export async function up(db: Kysely<any>): Promise<void> {
 
 	await db.schema.createTable('UserSessions').ifNotExists()
 		.addColumn('refresh_token', 'char(32)', (col) => col.primaryKey())
-		.addColumn('user_id', 'char(26)')
-		.addColumn('family_id', 'char(26)')
-		.addColumn('expires_at', 'integer', (col) => col.unsigned())
-		.addColumn('created_at', 'integer', (col) => col.unsigned())
+		.addColumn('user_id', 'char(26)', (col) => col.notNull())
+		.addColumn('family_id', 'char(26)', (col) => col.notNull())
+		.addColumn('expires_at', 'integer', (col) => col.unsigned().notNull())
+		.addColumn('created_at', 'integer', (col) => col.unsigned().notNull())
 		.addColumn('status', sql`enum('active', 'used', 'revoked')`, (col) => col.notNull().defaultTo('active'))
 		.execute()
 

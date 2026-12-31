@@ -21,7 +21,25 @@ export async function refreshSlitherAccessToken(refreshToken: string): Promise<{
     
 }
 
-export async function signSlitherToken(userId: string, tokenType: SlitherTokenType): Promise<string | undefined> {
+export async function signAccessToken(userId: string): Promise<string | undefined> {
+
+    return await signSlitherToken(userId, 'access')
+
+}
+
+export async function signRefreshToken(userId: string): Promise<string | undefined> {
+
+    return await signSlitherToken(userId, 'refresh')
+
+}
+
+export async function signAlertsToken(userId: string): Promise<string | undefined> {
+
+    return await signSlitherToken(userId, 'alerts')
+
+}
+
+async function signSlitherToken(userId: string, tokenType: SlitherTokenType): Promise<string | undefined> {
 
     const secret = getSecret(tokenType)
     if(!secret) {

@@ -6,7 +6,7 @@ import { verifyTwitchOAuthRedirect } from '../middleware/twitchauth.js'
 
 // Internal logic modules
 import { accessTokenExchange, saveTwitchTokens, registerSlitherUser } from '../services/oauth/oauth.js'
-import { addSlitherTokenCookie, signSlitherToken } from '../services/slitherauth.js'
+import { addSlitherTokenCookie, signAccessToken, signRefreshToken } from '../services/slitherauth.js'
 import { GoogleOAuth } from '../services/oauth/classes/google.js'
 import { TwitchOAuth } from '../services/oauth/classes/twitch.js'
 
@@ -71,8 +71,8 @@ oauthRouter.get('/twitch/token', verifyTwitchOAuthRedirect,  async (req, res) =>
 	await registerSlitherUser(userToken.channel_id) // EventSub Event Registration and EventAlerts token creation
 
 	// To this point, we have acquired Twitch tokens for the given user. Sign our Slither authentication tokens and issue cookies.
-	const signedRefreshToken = await signSlitherToken(userToken.channel_id, 'refresh')
-	const signedAccessToken = await signSlitherToken(userToken.channel_id, 'access')
+	const signedRefreshToken = await signRefreshToken(userToken.channel_id)
+	const signedAccessToken = await signAccessToken(userToken.channel_id)
 	addSlitherTokenCookie(res, signedRefreshToken, 'refresh')
 	addSlitherTokenCookie(res, signedAccessToken, 'access')
 

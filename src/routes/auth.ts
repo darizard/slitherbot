@@ -3,7 +3,7 @@ import express from 'express'
 import bodyParser from 'body-parser'
 
 // Internal logic modules
-import { addSlitherTokenCookie, signSlitherToken, verifySlitherToken } from '../services/slitherauth.js'
+import { addSlitherTokenCookie, signAccessToken, signRefreshToken, verifySlitherToken } from '../services/slitherauth.js'
 
 // JSON parsing Express middleware
 const jsonParser = bodyParser.json()
@@ -27,8 +27,8 @@ authRouter.post('/refresh', jsonParser, async (req, res) => {
 
 	}
 
-	const accessToken = await signSlitherToken(userId, 'access')
-	const newRefreshToken = await signSlitherToken(userId, 'refresh')
+	const accessToken = await signAccessToken(userId)
+	const newRefreshToken = await signRefreshToken(userId)
 	if(!accessToken || !newRefreshToken) console.error(`attempt to sign access token using userId ${userId} failed in /auth/refresh`)
 
 	addSlitherTokenCookie(res, accessToken, 'access')

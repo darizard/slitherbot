@@ -11,7 +11,7 @@ import { alertsTokenToTwitchId } from '../middleware/eventalerts.js'
 
 // Services
 import { buildAlertMediaPath } from '../services/eventalertsclient.js'
-import { signSlitherToken } from '../services/slitherauth.js'
+import { signAlertsToken } from '../services/slitherauth.js'
 
 const alertsRouter = express.Router()
 
@@ -19,7 +19,7 @@ const alertsRouter = express.Router()
 // Requires soft authentication through semi-public token
 alertsRouter.get('/:alertsToken', alertsTokenToTwitchId, async (req: SlitherAuthenticatedRequest, res) => {
 
-    const alertsJWT = await signSlitherToken(req.twitchId as string, 'alerts')
+    const alertsJWT = await signAlertsToken(req.twitchId as string)
 
     res.render("slither/alerts", { hostName: hostConfig.hostName,
                                     connectionToken: alertsJWT })
