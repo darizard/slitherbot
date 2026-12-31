@@ -20,7 +20,7 @@ import { SlitherAlertsServerWebSocket, SlitherControllerServerWebSocket } from '
 import { jwtVerify } from 'jose'
 
 import { wsConfig } from '../config.js'
-import { verifySlitherToken } from './slitherauth.js'
+import { verifyAlertsToken } from './slitherauth.js'
 
 export default { init }
 
@@ -54,7 +54,7 @@ export function init(server: httpsServer) {
 
             case 'alerts':
                 const userId = await (async () => {
-                    try { return await verifySlitherToken(urlQuery['token'] as string, 'alerts') }
+                    try { return await verifyAlertsToken(urlQuery['token'] as string) }
                     catch (err) {
 
                         console.log(`Error during verification of alerts connection token. Investigate request: ${JSON.stringify(request.url?.toString())}`)

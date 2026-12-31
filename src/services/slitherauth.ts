@@ -12,7 +12,7 @@ import type { SlitherTokenType } from '../types/authtypes.js'
 // Issue an access token based on the provided SlitherBot refresh token
 export async function refreshSlitherAccessToken(refreshToken: string): Promise<{ accessToken: string | undefined, userId: string } | undefined> {
 
-    const userId = await verifySlitherToken(refreshToken, 'refresh')
+    const userId = await verifyRefreshToken(refreshToken)
     if(!userId) return
 
     const accessToken = await signSlitherToken(userId, 'access')
@@ -69,7 +69,25 @@ async function signSlitherToken(userId: string, tokenType: SlitherTokenType): Pr
 
 }
 
-export async function verifySlitherToken(token: string, tokenType: SlitherTokenType): Promise<string | undefined> {
+export async function verifyAccessToken(userId: string): Promise<string | undefined> {
+
+    return await verifySlitherToken(userId, 'access')
+
+}
+
+export async function verifyRefreshToken(userId: string): Promise<string | undefined> {
+
+    return await verifySlitherToken(userId, 'refresh')
+
+}
+
+export async function verifyAlertsToken(userId: string): Promise<string | undefined> {
+
+    return await verifySlitherToken(userId, 'alerts')
+
+}
+
+async function verifySlitherToken(token: string, tokenType: SlitherTokenType): Promise<string | undefined> {
 
     const secret = getSecret(tokenType)
     if(!secret) {

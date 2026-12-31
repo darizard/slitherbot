@@ -1,11 +1,11 @@
 import { RequestHandler } from "express"
-import { addSlitherTokenCookie, refreshSlitherAccessToken, verifySlitherToken } from '../services/slitherauth.js'
+import { addSlitherTokenCookie, refreshSlitherAccessToken, verifyAccessToken } from '../services/slitherauth.js'
 import { requiresLogin } from '../db/queries/slitherauth.js'
 import type { SlitherAuthenticatedRequest } from '../types/authtypes.js'
 
 export const authenticateSlitherUser: RequestHandler = async (req: SlitherAuthenticatedRequest, res, next) => {
 
-    let twitchId = await verifySlitherToken(req.cookies['access_token'], 'access')
+    let twitchId = await verifyAccessToken(req.cookies['access_token'])
 
 	if(await requiresLogin(twitchId)) {
 

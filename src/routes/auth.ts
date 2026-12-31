@@ -3,7 +3,7 @@ import express from 'express'
 import bodyParser from 'body-parser'
 
 // Internal logic modules
-import { addSlitherTokenCookie, signAccessToken, signRefreshToken, verifySlitherToken } from '../services/slitherauth.js'
+import { addSlitherTokenCookie, signAccessToken, signRefreshToken, verifyAccessToken, verifyRefreshToken } from '../services/slitherauth.js'
 
 // JSON parsing Express middleware
 const jsonParser = bodyParser.json()
@@ -18,7 +18,7 @@ authRouter.post('/refresh', jsonParser, async (req, res) => {
 	const refreshToken = req.cookies?.refresh_token
 	if(!refreshToken) return res.status(401).json({error: `Refresh token not provided`})
 
-	const userId = await verifySlitherToken(refreshToken, 'refresh')
+	const userId = await verifyRefreshToken(refreshToken)
 	if(!userId) {
 
 		res.clearCookie('access_token')
@@ -44,7 +44,7 @@ authRouter.post('/refresh', jsonParser, async (req, res) => {
 authRouter.get('/', async (req, res) => {
 
 	// If this returns a userID, the user is already logged in and should not be presented the auth view
-	if(await verifySlitherToken(req.cookies?.access_token, 'access')) {
+	if(await verifyAccessToken(req.cookies?.access_token)) {
 		return res.redirect('/slither/home')
 	}
 
