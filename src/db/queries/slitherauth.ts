@@ -5,16 +5,6 @@ import { db } from '../database.js'
 // TODO: Refactor code away from using the SlitherIDs table and 
 // implement all other logic to use updated schema
 
-export async function getUserIDForRefreshToken(refreshToken: string): Promise<string | null | undefined> {
-
-    return (await db.selectFrom('SlitherIDs')
-        .select('twitch_id')
-        .where('refresh_token', '=', refreshToken)
-        .executeTakeFirst())
-            ?.twitch_id
-
-}
-
 // On a duplicate alerts_token error, returns the MySQL QueryError error code (1062).
 // On any other MySQL QueryError code, returns -1
 // Returns a kysely InsertResult otherwise
