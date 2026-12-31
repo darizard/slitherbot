@@ -23,7 +23,7 @@ export async function up(db: Kysely<any>): Promise<void> {
 
 	await db.schema.createTable('AppOAuth').ifNotExists()
 		.addColumn('twitch_app_token', 'varchar(50)', (col) => col.primaryKey())
-		.addColumn('twitch_token_expires_at', 'int4', (col) => col.unsigned())
+		.addColumn('twitch_token_expires_at', 'integer', (col) => col.unsigned())
 		.execute()
 
 }

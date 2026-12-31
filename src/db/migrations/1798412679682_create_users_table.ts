@@ -7,8 +7,9 @@ export async function up(db: Kysely<any>): Promise<void> {
 		.addColumn('user_id', 'char(26)', (col) => col.primaryKey())
 		.addColumn('display_name', 'varchar(50)', (col) => col.notNull())
 		.addColumn('google_id', 'varchar(255)', (col) => col.unique())
+		.addColumn('created_at', 'integer', (col) => col.unsigned().notNull())
 		.addColumn('email', 'varchar(255)', (col) => col.unique())
-		.addColumn('email_verified', 'boolean')
+		.addColumn('email_verified_at', 'integer', (col) => col.unsigned())
 		.addColumn('login', 'varchar(50)', (col) => col.unique())
 		.execute()
 

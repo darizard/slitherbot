@@ -7,7 +7,7 @@ export async function up(db: Kysely<any>): Promise<void> {
 		.addColumn('user_id', 'char(26)', (col) => col.notNull())
 		.addColumn('twitch_access_token', 'varchar(50)')
 		.addColumn('twitch_refresh_token', 'varchar(50)')
-		.addColumn('twitch_access_token_expires_at', 'int4', (col) => col.unsigned())
+		.addColumn('twitch_access_token_expires_at', 'integer', (col) => col.unsigned())
 		.execute()
 
 }

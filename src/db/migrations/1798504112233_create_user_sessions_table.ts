@@ -7,8 +7,8 @@ export async function up(db: Kysely<any>): Promise<void> {
 		.addColumn('refresh_token', 'char(32)', (col) => col.primaryKey())
 		.addColumn('user_id', 'char(26)')
 		.addColumn('family_id', 'char(26)')
-		.addColumn('expires_at', 'int4', (col) => col.unsigned())
-		.addColumn('created_at', 'int4', (col) => col.unsigned())
+		.addColumn('expires_at', 'integer', (col) => col.unsigned())
+		.addColumn('created_at', 'integer', (col) => col.unsigned())
 		.addColumn('status', sql`enum('active', 'used', 'revoked')`, (col) => col.notNull().defaultTo('active'))
 		.execute()
 
