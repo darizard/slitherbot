@@ -10,7 +10,7 @@ import { alertMediaMulter } from '../middleware/eventalerts.js'
 import { authenticateSlitherUser } from '../middleware/slitherauth.js'
 
 // Services
-import { getHomePageData, saveAlertMedia } from '../services/slither/slither.js'
+import { getCustomizePageData, saveAlertMedia } from '../services/slither/slither.js'
 import { getAlertMedia } from '../services/eventalertsclient.js'
 
 // Types
@@ -19,18 +19,29 @@ import { AlertPostReqBody } from '../types/alerttypes.js'
 const jsonParser = bodyParser.json()
 const slitherRouter = express.Router()
 
-slitherRouter.get('/home', authenticateSlitherUser, async (req: SlitherAuthenticatedRequest, res) => {
+slitherRouter.get('/home', async (_req, res) => {
+
+    const navItems = [{ href: '/slither/demo', label: 'Demo' }]
+    res.render(`slither/home`, {
+        data: {
+            navItems: JSON.stringify(navItems)
+        }
+    })
+
+})
+
+slitherRouter.get('/customize', authenticateSlitherUser, async (req: SlitherAuthenticatedRequest, res) => {
 
 	// Fetch and process home page data for the authenticated user
-	const homePageData = await getHomePageData(req.twitchId ?? '')
+	const customizePageData = await getCustomizePageData(req.twitchId ?? '')
 
-	res.render(`slither/home`, { 
+	res.render(`slither/customize`, { 
 		data: {
-			alertsUrl: homePageData.alertsUrl,
-			navItems: JSON.stringify(homePageData.navItems),
-			alerts: homePageData.alertsMap,
-			defaultCategory: homePageData.defaultCategory,
-			defaultAlertType: homePageData.defaultAlertType
+			alertsUrl: customizePageData.alertsUrl,
+			navItems: JSON.stringify(customizePageData.navItems),
+			alerts: customizePageData.alertsMap,
+			defaultCategory: customizePageData.defaultCategory,
+			defaultAlertType: customizePageData.defaultAlertType
 		}
 	})
 

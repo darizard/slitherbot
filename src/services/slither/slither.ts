@@ -8,7 +8,7 @@ import { getAlertsTokenForUser } from '../../db/queries/slitherauth.js'
 import type { AlertPostReqBody, AlertUpdateData, EventAlertCategory, EventAlertDetails } from '../../types/alerttypes.js'
 
 // Types for the service return value to ensure type safety between layers
-export interface HomePageData {
+export interface CustomizePageData {
     navItems: { label: string, href: string }[]
     alertsUrl: string
     alertsMap: Map<EventAlertCategory, Map<string, Omit<EventAlertDetails, 'imageFile' | 'audioFile' | 'category' | 'subscriptionType'>>>
@@ -16,7 +16,7 @@ export interface HomePageData {
     defaultAlertType: string
 }
 
-export async function getHomePageData(twitchId: string): Promise<HomePageData> {
+export async function getCustomizePageData(twitchId: string): Promise<CustomizePageData> {
     // 1. Database Queries (Service Layer responsibility)
     const alertsToken = await getAlertsTokenForUser(twitchId)
     const alertsArr = await getUserAlerts(twitchId)
