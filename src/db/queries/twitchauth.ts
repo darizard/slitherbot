@@ -1,5 +1,4 @@
-import { Selectable, Insertable, sql, UpdateResult } from 'kysely'
-import { DB } from 'kysely-codegen'
+import { UpdateResult } from 'kysely'
 import { db } from '../database.js'
 import { AAT } from '../../services/oauth/types.js'
 
@@ -50,23 +49,6 @@ export async function getActiveChannels(): Promise<string[]> {
 
 }
 
-export async function getUserOAuthChannelTokens(channelId?: string[] | string): Promise<Pick<Selectable<DB['Channels']>, 'twitch_access_token' | 'twitch_refresh_token' | 'channel_id' | 'user_id'>[]> {
-
-    let UATquery = db.selectFrom('Channels')
-        .select('channel_id')
-        .select('user_id')
-        .select('twitch_access_token')
-        .select('twitch_refresh_token')
-        
-    if(Array.isArray(channelId)) {
-        UATquery = UATquery.where('channel_id', 'in', channelId)
-    } else if (typeof channelId === 'string') {
-        UATquery = UATquery.where('channel_id', '=', channelId)
-    }
-        
-    return await UATquery.execute()
-}
-
 export async function getUATForUser(userId: string): Promise<string | null | undefined> {
 
     return (await db.selectFrom('Channels')
@@ -88,21 +70,6 @@ export async function clearUATs(channelIds: string[] | string) {
         })
         .where('channel_id', 'in', channelIds)
         .execute()
-
-}
-
-export async function upsertChannels(channels: Insertable<DB['Channels']>[] | Insertable<DB['Channels']>) {
-
-    return await db.insertInto('Channels')
-        .values(channels)
-        .onDuplicateKeyUpdate({
-            user_id: sql`VALUES(user_id)`,
-            channel_id: sql`VALUES(channel_id)`,
-            twitch_access_token: sql`VALUES(access_token)`,
-            twitch_access_token_expires_at: sql`VALUES(expires_at)`,
-            twitch_refresh_token: sql`VALUES(refresh_token)`
-        })
-    .execute()
 
 }
 

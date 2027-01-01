@@ -233,7 +233,7 @@ export async function subToEvent(eventType: SubscriptionType, channelId: string 
 
 	const appToken = await getValidatedAAT()
 	const reqHeaders = { 			
-			'Authorization': `Bearer ${appToken}`,
+			'Authorization': `Bearer ${appToken?.access_token}`,
 			'Client-Id': twitchConfig.clientId,
 			'Content-Type': 'application/json'
 	}

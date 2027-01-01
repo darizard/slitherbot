@@ -12,7 +12,8 @@ import { fetchNewAAT, validateAAT, fetchNewUAT, validateUAT, refreshUAT, revokeA
 import type { AAT, UAT, UATGrantSuccessResponse } from './types.js'
 import { isAATValidationSuccessResponse, isUATValidationErrorResponse, isUATRefreshErrorResponse } from './types.js'
 
-import { getAAT, updateAAT, getUserOAuthChannelTokens, getUATForUser, clearUATs, upsertChannels } from '../../db/queries/twitchauth.js'
+import { getAAT, updateAAT, getUATForUser, clearUATs } from '../../db/queries/twitchauth.js'
+import { getChannelOAuthTokens, upsertChannels } from '../../db/queries/channels.js'
 import { getUserIdForChannel } from '../../db/queries/identity.js'
 import { getSubscriptionsForUsers } from '../../db/queries/eventsub.js'
 import { setLoginRequired } from '../../db/queries/slitherauth.js'
@@ -56,6 +57,7 @@ export async function getValidatedAAT(): Promise<AAT | undefined> {
 /**
 * Calls the Twitch API to validate and refresh any User Access Tokens granted to SlitherBot.
 * Updates OAuth token data in the database for users whose refresh tokens have been revoked or refreshed.
+* For any existing tokens that fail both validation and refresh, remove them from the database.
 * (https://dev.twitch.tv/docs/authentication/refresh-tokens/#can-a-refresh-token-become-invalid)
 */
 export async function initUATs(): Promise<void> {
@@ -66,7 +68,7 @@ export async function initUATs(): Promise<void> {
     const invalidChannelIds: string[] = []
 
     // Validate all User Access Tokens
-    const tokensToValidate = await getUserOAuthChannelTokens()
+    const tokensToValidate = await getChannelOAuthTokens()
     tokensToValidate.forEach(async (token) => {
 
         const validationResult = token.twitch_access_token ? await validateUAT(token.twitch_access_token) : undefined
