@@ -3,7 +3,7 @@ import { RequestHandler } from 'express'
 import { TwitchOAuth } from '../services/oauth/classes/twitch.js'
 
 // Internal TS types and runtime type guards
-import { isOAuthRedirectSuccessQuery, isOAuthRedirectErrorQuery  } from '../services/oauth/types.js'
+import { isOAuthRedirectSuccessQuery, isOAuthRedirectErrorQuery  } from '../services/oauth/types/http.js'
 
 /**
  * Receive auth code from Twitch along with a state value which this function attempts to verify.

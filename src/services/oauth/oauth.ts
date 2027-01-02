@@ -9,11 +9,15 @@ import { appConfig } from '../../config.js'
 import { InsertResult } from 'kysely'
 
 import { fetchNewAAT, validateAAT, fetchNewUAT, validateUAT, refreshUAT, revokeAccessToken } from './requests.js'
-import type { AAT, UAT, UATGrantSuccessResponse } from './types.js'
-import { isAATValidationSuccessResponse, isUATValidationErrorResponse, isUATRefreshErrorResponse } from './types.js'
 
-import { getAAT, updateAAT, getUATForUser, clearUATs } from '../../db/queries/twitchauth.js'
-import { getChannelOAuthTokens, upsertChannels } from '../../db/queries/channels.js'
+import type { AAT, UAT, UATTokenPair } from './types/internal.js'
+import { isUATValidationFailure, isUATRefreshData, isUATRefreshFailure } from './types/internal.js'
+import { isTokenValidationSuccessResponse, type UATGrantSuccessResponse } from './types/http.js'
+
+import { TokenValidationResponseError, TokenRefreshResponseError } from '../errors/twitchApiErrors.js'
+
+import { getAAT, updateAAT, getUATForUser } from '../../db/queries/twitchauth.js'
+import { getOAuthTokenPairs, upsertChannels, refreshUATs, clearUATs } from '../../db/queries/channels.js'
 import { getUserIdForChannel } from '../../db/queries/identity.js'
 import { getSubscriptionsForUsers } from '../../db/queries/eventsub.js'
 import { setLoginRequired } from '../../db/queries/slitherauth.js'
@@ -24,7 +28,7 @@ import { subToEvent } from '../eventsubclient.js'
 import { SlitherEventSub as EvtSub } from '../../classes/eventsub.js'
 
 /**
- * Retrieves the OAuth2 Application Access Token from the Database and validates it with Twitch.
+ * Retrieves the OAuth2 Application Access Token from the database and validates it with Twitch.
  * Fetches a new token from Twitch if necessary and then, if it does, immediately validates the token.
  * @returns {Promise<AAT|undefined>} - The validated OAuth2 Application Access Token,
  * or undefined if the token could not be validated or newly obtained.
@@ -34,9 +38,13 @@ export async function getValidatedAAT(): Promise<AAT | undefined> {
     // If valid app access token exists in db and can be validated, return it
     const currentAAT = await getAAT()
     if(currentAAT) {
-        const validationResponse = await validateAAT(currentAAT.access_token)
-        if(isAATValidationSuccessResponse(validationResponse)) return currentAAT
-    } 
+        try {
+            const validationResponse = await validateAAT(currentAAT.access_token)
+            if(isTokenValidationSuccessResponse(validationResponse)) return currentAAT
+        } catch(err) {
+            console.error(`Unexpected error validating Twitch OAuth2 App Access Token: ${err}`)
+        }
+    }
     
     // Otherwise, get a new app access token and immediately validate it, then update the DB
     // with the new app token. Return the App Access Token object.
@@ -55,7 +63,7 @@ export async function getValidatedAAT(): Promise<AAT | undefined> {
 }
 
 /**
-* Calls the Twitch API to validate and refresh any User Access Tokens granted to SlitherBot.
+* Calls the Twitch API to validate and refresh any User Access Tokens granted to Slither.
 * Updates OAuth token data in the database for users whose refresh tokens have been revoked or refreshed.
 * For any existing tokens that fail both validation and refresh, remove them from the database.
 * (https://dev.twitch.tv/docs/authentication/refresh-tokens/#can-a-refresh-token-become-invalid)
@@ -63,52 +71,65 @@ export async function getValidatedAAT(): Promise<AAT | undefined> {
 export async function initUATs(): Promise<void> {
 
     // Successfully refreshed User Access Tokens will be updated in the DB
-    const refreshedUATs: (UAT & { user_id: string })[] = []
-    // User Access Tokens found to be invalid will be cleared from the DB
+    const refreshedUATs: UATTokenPair[] = []
+    // Channels whose tokens cannot be refreshed will have their OAuth tokens cleared in the DB
     const invalidChannelIds: string[] = []
 
     // Validate all User Access Tokens
-    const tokensToValidate = await getChannelOAuthTokens()
-    tokensToValidate.forEach(async (token) => {
+    const tokensToValidate = await getOAuthTokenPairs()
+    tokensToValidate.forEach(async (tokenPair) => {
 
-        const validationResult = token.twitch_access_token ? await validateUAT(token.twitch_access_token) : undefined
-        
-        if(!validationResult || isUATValidationErrorResponse(validationResult)) {
+        try { 
 
-            // User Access Token invalid. Attempt to refresh.
-            const refreshResult = token.twitch_refresh_token ? await refreshUAT(token.twitch_refresh_token) : undefined
-            if(!refreshResult || isUATRefreshErrorResponse(refreshResult)) {
-                if(token.twitch_access_token || token.twitch_refresh_token) 
-                    invalidChannelIds.push(token.channel_id)
-            } else {
+            const tokenValidation = tokenPair.access_token ? await validateUAT(tokenPair.access_token) : undefined
+            if(!tokenValidation || isUATValidationFailure(tokenValidation)) {
 
-                const { access_token, refresh_token, token_type, expires_in } = refreshResult
-                const expiresAt = Math.floor(Date.now() / 1000) + expires_in
+                // User Access Token invalid. Attempt to refresh.
+                const tokenRefresh = await refreshUAT(tokenPair.refresh_token)
+                if(isUATRefreshFailure(tokenRefresh)) {
+                        
+                    invalidChannelIds.push(tokenPair.channel_id)
                 
-                refreshedUATs.push({ access_token, refresh_token, token_type, expires_at: expiresAt, channel_id: token.channel_id, user_id: token.user_id })
-            }   
-            
+                } else if(isUATRefreshData(tokenRefresh)) {
+    
+                    refreshedUATs.push({
+                        channel_id: tokenPair.channel_id,
+                        access_token: tokenRefresh.access_token,
+                        refresh_token: tokenRefresh.refresh_token,
+                        expires_at: tokenRefresh.expires_at
+                    })
+
+                } else {
+
+                    console.error(`Twitch UAT Refresh failed for channel ${tokenPair.channel_id} in an unexpected manner during client initialization.`)
+
+                }
+            }
+        }
+        catch (err) { 
+            if(err instanceof TokenValidationResponseError || err instanceof TokenRefreshResponseError) {
+                console.error(`Twitch UAT not initialized due to unexpected API response error:`)
+                console.error(err.message)
+                return
+            }
+            else throw err
         }
 
     })
 
-    if(refreshedUATs.length > 0) await upsertChannels(refreshedUATs)
+    if(refreshedUATs.length > 0) {
+        const numUpdates = await refreshUATs(refreshedUATs)
+        if(numUpdates !== refreshedUATs.length) {
+            console.error(`UAT Refresh on initialization did not update the expected row count. `
+                        + `Expected: ${refreshedUATs.length}; Updated: ${numUpdates}`)
+        }
+    }
 
     /*
     * Access token could not be refreshed. This could be because the user
     * manually disconnected Slither in their account settings or because
     * the user changed their Twitch password. At this stage,
     * The user will need to re-consent to the Authorization Code Grant Flow process. 
-    * 
-    * TODO: User should be able to delete their media from the server, but should not be
-    * able to upload media or otherwise change alert settings.
-    * 
-    * PLAN:
-    * Design a Kysely migration to make the Users.access_token and Users.refresh_token fields nullable.
-    * A value in the Users.refresh_token field is NULL iif Slither does not have an active, valid OAuth2 authorization for the user.
-    * clearUATs should set the access_token, refresh_token field values to NULL and the obtainment_timestamp, expires_in field values to -1
-    * 
-    * Also use this opportunity to improve DB semantics, i.e. change the names of the 'Users' and 'SlitherIDs' tables.
     */
     if(invalidChannelIds.length > 0) clearUATs(invalidChannelIds)
 
@@ -147,7 +168,7 @@ export async function accessTokenExchange(twitchAuthCode: string): Promise<UAT |
 
     // Immediately validate the access token to get the userID from Twitch
     const validationResponse = await validateUAT(twitchTokenData.access_token)
-    if(!validationResponse || isUATValidationErrorResponse(validationResponse)) return undefined
+    if(!validationResponse || isUATValidationFailure(validationResponse)) return undefined
 
     const { access_token, refresh_token, expires_in, token_type } = twitchTokenData
     const expiresAt = Math.floor(Date.now() / 1000) + expires_in

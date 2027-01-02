@@ -1,6 +1,6 @@
 import { UpdateResult } from 'kysely'
 import { db } from '../database.js'
-import { AAT } from '../../services/oauth/types.js'
+import { AAT } from '../../services/oauth/types/internal.js'
 
 /************************************
  * Twitch-Auth-Related database queries
@@ -55,21 +55,6 @@ export async function getUATForUser(userId: string): Promise<string | null | und
         .select('twitch_access_token')
         .where('channel_id', '=', userId)
         .executeTakeFirst())?.twitch_access_token
-
-}
-
-export async function clearUATs(channelIds: string[] | string) {
-
-    channelIds = Array.isArray(channelIds) ? channelIds : [channelIds]
-
-    return await db.updateTable('Channels')
-        .set({
-            twitch_access_token: null,
-            twitch_refresh_token: null,
-            twitch_access_token_expires_at: 0
-        })
-        .where('channel_id', 'in', channelIds)
-        .execute()
 
 }
 

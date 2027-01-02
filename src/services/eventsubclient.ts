@@ -45,13 +45,17 @@ export * as default from './eventsubclient.js'
  * Establishes/validates a Twitch OAuth App Access Token and maintains EventSub
  * Subscriptions.
  *************************************************************************/
+
+/**
+ * Initializes Slither's internal EventSub client. Validates all existing Twitch
+ * OAuth tokens and ensures that Slither is subscribed to all EventSub events
+ * necessary for the application to function. 
+ */
 export async function initialize(): Promise<void> {
 
 	await initUATs()
-
-	// Validates App Access Token in DB, then obtains and immediately validates a new one if necessary
-	const appToken = await getValidatedAAT()
-	if(!appToken) {
+	
+	if(!await getValidatedAAT()) {
 		console.error(`Failed to obtain an app access token on initial connection. Unable to manage EventSub subscriptions.`)
 		return
 	}

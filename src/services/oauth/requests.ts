@@ -2,20 +2,23 @@ import { twitchConfig } from '../../config.js'
 
 import { TwitchOAuth } from './classes/twitch.js'
 
-import type { AATGrantSuccessResponse, 
-              AATValidationSuccessResponse, AATValidationErrorResponse, 
+import { TokenValidationResponseError, TokenRefreshResponseError } from '../errors/twitchApiErrors.js'
+
+import type { AATGrantSuccessResponse,
               UATGrantRequest, UATGrantSuccessResponse,
-              UATValidationSuccessResponse, UATValidationErrorResponse,
-              UATRefreshRequest, UATRefreshSuccessResponse, UATRefreshErrorResponse,
-              TokenValidationSuccessResponse, TokenValidationErrorResponse,
-              TokenRevokeErrorResponse } from './types.js'
+              UATRefreshRequest, TokenValidationResponse,
+              TokenRevokeErrorResponse } from './types/http.js'
 import { isTokenValidationSuccessResponse, isTokenValidationErrorResponse,
+         validationSuccessResponseIsUAT, validationSuccessResponseIsAAT,
+         validationErrorResponseIsUAT, validationErrorResponseIsAAT,
          isAATGrantSuccessResponse,
-         isAATValidationSuccessResponse, isAATValidationErrorResponse,
          isUATGrantSuccessResponse,
-         isUATValidationSuccessResponse, isUATValidationErrorResponse,
          isUATRefreshSuccessResponse, isUATRefreshErrorResponse,
-         isTokenRevokeErrorResponse } from './types.js'
+         isTokenRevokeErrorResponse } from './types/http.js'
+
+import type { AATValidationData, AATValidationFailure,
+              UATValidationData, UATValidationFailure,
+              UATRefreshData, UATRefreshFailure } from './types/internal.js'
 
 /**
  * Obtain new App Access Token for Slither. Sends a POST request containing the
@@ -45,22 +48,33 @@ export async function fetchNewAAT(): Promise<AATGrantSuccessResponse | undefined
 
 }
 
-type AATValidationResponse = AATValidationSuccessResponse | AATValidationErrorResponse
-
 /**
  * Validate Slither's existing App Access Token.
  * @param {string} accessToken - The access token to validate
- * @returns {Promise<AATValidationResponse | undefined>} - The Twitch API response object:
- * AATValidationSuccessResponse if validation successful,
- * AATVAlidationErrorResponse if validation failed,
- * or undefined an unexpected response was received
+ * @returns Validation data if successful, Failure data if unsuccessful
+ * @throws {@link TokenValidationError} if an unexpected response was received
  */
-export async function validateAAT(accessToken: string): Promise<AATValidationResponse | undefined> {
+export async function validateAAT(accessToken: string): 
+    Promise<AATValidationData | AATValidationFailure> {
 
     const apiResponse = await validateAccessToken(accessToken)
 
-    if(!apiResponse) return undefined
-    if(isAATValidationErrorResponse(apiResponse) || isAATValidationSuccessResponse(apiResponse)) return apiResponse
+    // Ensure that the response is of an expected shape. For now,
+    // the http response shapes match our data and failure types
+    if(isTokenValidationSuccessResponse(apiResponse) 
+        && validationSuccessResponseIsAAT(apiResponse)) {
+            const expiresAt = Math.floor(Date.now() / 1000) + apiResponse.expires_in
+            return {
+                client_id: apiResponse.client_id,
+                expires_at: expiresAt
+            }
+    }
+    
+    if(isTokenValidationErrorResponse(apiResponse) 
+        && validationErrorResponseIsAAT(apiResponse))
+            return apiResponse
+
+    throw new TokenValidationResponseError(apiResponse)
     
 }
 
@@ -86,35 +100,47 @@ export async function fetchNewUAT(authCode: string): Promise<UATGrantSuccessResp
 
 }
 
-type UATValidationResponse = UATValidationSuccessResponse | UATValidationErrorResponse
-
 /**
  * Validate an existing User Access Token for an OAuth-authenticated Slither user.
- * @param {string} accessToken - The access token to validate
- * @returns {Promise<UATValidationResponse | undefined>} - The Twitch API response object:
- * UATValidationSuccessResponse if validation successful,
- * UATVAlidationErrorResponse if validation failed,
- * or undefined an unexpected response was received
+ * @param accessToken - The access token to validate
+ * @returns Validation data if successful, Failure data if unsuccessful
+ * @throws {@link TokenValidationError} if an unexpected response was received
  */
-export async function validateUAT(accessToken: string): Promise<UATValidationResponse | undefined> {
+export async function validateUAT(accessToken: string): 
+    Promise<UATValidationData | UATValidationFailure> {
 
     const apiResponse = await validateAccessToken(accessToken)
 
-    if(!apiResponse) return undefined
-    if(isUATValidationErrorResponse(apiResponse) || isUATValidationSuccessResponse(apiResponse)) return apiResponse
+    // Ensure that the response is of an expected shape. For now,
+    // the http response shapes match our data and failure types
+    if(isTokenValidationSuccessResponse(apiResponse) 
+        && validationSuccessResponseIsUAT(apiResponse)) {
+            const expiresAt = Math.floor(Date.now() / 1000) + apiResponse.expires_in
+            return {
+                client_id: apiResponse.client_id,
+                login: apiResponse.login,
+                user_id: apiResponse.user_id,
+                expires_at: expiresAt,
+                scopes: apiResponse.scopes
+            }
+        }
     
-}
+    if(isTokenValidationErrorResponse(apiResponse) 
+        && validationErrorResponseIsUAT(apiResponse))
+            return apiResponse as UATValidationFailure
 
-type ValidationResponse = TokenValidationSuccessResponse | TokenValidationErrorResponse
+    throw new TokenValidationResponseError(apiResponse)
+
+}
 
 /**
  * Validate an OAuth2 access token via the Twitch API endpoint GET https://id.twitch.tv/oauth2/validate.
  * Helper method for validating User Access Tokens and App Access Tokens
- * @param {string} accessToken - The access token to validate
- * @returns {Promise<ValidationResponse | undefined>} - The Twitch API response object,
- * or undefined if an unexpected response was received.
+ * @param accessToken - The access token to validate
+ * @returns the Twitch API response object.
+ * @throws {@link TokenValidationError} if an unexpected response was received
 */
-async function validateAccessToken(accessToken: string): Promise<ValidationResponse | undefined> {
+async function validateAccessToken(accessToken: string): Promise<TokenValidationResponse> {
 
     return await fetch(new Request(`https://id.twitch.tv/oauth2/validate`,
                 { method: 'GET',
@@ -126,8 +152,7 @@ async function validateAccessToken(accessToken: string): Promise<ValidationRespo
         if(isTokenValidationErrorResponse(twitchResponse) || isTokenValidationSuccessResponse(twitchResponse)) {
             return twitchResponse
         } else {
-            console.error(`Received unexpected response from Twitch at their Access Token Validation endpoint: ${JSON.stringify(twitchResponse)}`)
-            return undefined
+            throw new TokenValidationResponseError(twitchResponse)
         }
     })
 
@@ -140,7 +165,7 @@ async function validateAccessToken(accessToken: string): Promise<ValidationRespo
  * @returns {Promise<UATRefreshSuccessResponse | UATRefreshErrorResponse | undefined>} - The Twitch API response,
  * or undefined if an unexpected response was received.
  */
-export async function refreshUAT(refreshToken: string): Promise<UATRefreshSuccessResponse | UATRefreshErrorResponse | undefined> {
+export async function refreshUAT(refreshToken: string): Promise<UATRefreshData | UATRefreshFailure> {
 
     const refreshRequestBody: UATRefreshRequest = {
         client_id: twitchConfig.clientId,
@@ -156,14 +181,25 @@ export async function refreshUAT(refreshToken: string): Promise<UATRefreshSucces
                                                                 body: new URLSearchParams(refreshRequestBody) }
     )).then(async (res) => {
 
-        const twitchResponse = await res.json()
-        if(isUATRefreshSuccessResponse(twitchResponse) || isUATRefreshErrorResponse(twitchResponse)) {
+        const apiResponse = await res.json()
 
-            return twitchResponse
-                        
+        // Ensure that the response is of an expected shape. For now,
+        // the http response shapes match our data and failure types
+
+        if(isUATRefreshSuccessResponse(apiResponse)) {
+            const expiresAt = Math.floor(Date.now() / 1000) + apiResponse.expires_in
+            return {
+                access_token: apiResponse.access_token,
+                refresh_token: apiResponse.refresh_token,
+                token_type: apiResponse.token_type,
+                scope: apiResponse.scope,
+                expires_at: expiresAt
+            }
+        }
+        if(isUATRefreshErrorResponse(apiResponse)) {
+            return apiResponse
         } else {
-            console.error(`Received unexpected response from Twitch at their UAT Refresh endpoint: ${JSON.stringify(twitchResponse)}`)
-            return undefined
+            throw new TokenRefreshResponseError(`Received unexpected response from Twitch at their UAT Refresh endpoint: ${JSON.stringify(apiResponse)}`)
         }
     })
 }

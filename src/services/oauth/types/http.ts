@@ -1,41 +1,96 @@
-export type TokenValidationSuccessResponse = AATValidationSuccessResponse | UATValidationSuccessResponse
+export type TokenValidationResponse = 
+                TokenValidationSuccessResponse 
+                | TokenValidationErrorResponse
+
+/**
+ * Aggregate success type. Common properties between UAT and AAT successful validation responses.
+ */
+export type TokenValidationSuccessResponse = {
+    client_id: string
+    scopes: string[] | null
+    expires_in: number
+}
+
+/**
+ * When validating an Access Token (Either UAT or AAT) the Twitch API will respond with
+ * status 401 and message 'invalid access token' if the provided OAuth token is invalid
+ * or 'missing authorization token' if no OAuth token was provided. Tested manually 
+ * with postman. 
+ * 
+ * Related documentation: https://dev.twitch.tv/docs/authentication/validate-tokens 
+ */
+export type TokenValidationErrorResponse = {
+    status: 401
+    message: 'invalid access token' | 'missing authorization token'
+}
 
 export function isTokenValidationSuccessResponse(obj: unknown): obj is TokenValidationSuccessResponse {
 
-    return (isUATValidationSuccessResponse(obj) || isAATValidationSuccessResponse(obj))
-    
-}
+    return (
+        typeof obj === 'object' && obj !== null
+        && 'client_id' in obj && typeof obj.client_id === 'string'
+        && 'scopes' in obj
+        && 'expires_in' in obj && typeof obj.expires_in === 'number'
+    )
 
-export type TokenValidationErrorResponse = {
-    status: 401,
-    message: string
 }
 
 export function isTokenValidationErrorResponse(obj: unknown): obj is TokenValidationErrorResponse {
+
     return (
-        typeof obj === 'object' && obj != null
-        && 'message' in obj && typeof obj.message === 'string' 
-        && obj.message.toLowerCase() === 'invalid access token'
+        typeof obj === 'object' && obj !== null
         && 'status' in obj && obj.status === 401
+        && 'message' in obj && 
+            (obj.message === 'invalid access token' 
+          || obj.message === 'missing authorization token')
     )
 }
 
-export type AAT = {
-    access_token: string
-    expires_at: number
-    token_type: 'bearer'
+export type UATValidationSuccessResponse = {
+    client_id: string
+    login: string
+    user_id: string
+    expires_in: number
+    scopes: string[]
 }
 
-export function isAAT(obj: unknown): obj is AAT {
-    if(!obj) return false
-    
+export function validationSuccessResponseIsUAT(obj: TokenValidationSuccessResponse): obj is UATValidationSuccessResponse {
+
     return (
-        typeof obj === 'object' && obj !== null
-        && 'access_token' in obj && typeof obj.access_token === 'string'
-        && 'expires_at' in obj && typeof obj.expires_at === 'number'
-        && 'token_type' in obj && obj.token_type === 'bearer'
-    )    
+        Array.isArray(obj.scopes) && obj.scopes.every((item) => typeof item === 'string')
+        && 'login' in obj && typeof obj.login === 'string'
+        && 'user_id' in obj && typeof obj.user_id === 'string'
+    )
+
 }
+
+export type AATValidationSuccessResponse = {
+    client_id: string
+    scopes: null
+    expires_in: number
+}
+
+export function validationSuccessResponseIsAAT(obj: TokenValidationSuccessResponse): obj is AATValidationSuccessResponse {
+
+    return (
+        obj.scopes === null
+    )
+
+}
+
+export type UATValidationErrorResponse = TokenValidationErrorResponse
+// Currently, a UATValidationErrorResponse is identical to a generic TokenValidationErrorResponse.
+// TODO: Write and periodically run a test to trigger a notification if this ever changes!
+export function validationErrorResponseIsUAT(_obj: TokenValidationResponse): _obj is UATValidationErrorResponse {
+    return true
+} 
+
+export type AATValidationErrorResponse = TokenValidationErrorResponse
+// Currently, an AATValidationErrorResponse is identical to a generic TokenValidationErrorResponse.
+// TODO: Write and periodically run a test to trigger a notification if this ever changes!
+export function validationErrorResponseIsAAT(_obj: TokenValidationResponse): _obj is AATValidationErrorResponse {
+    return true
+} 
 
 export type AATGrantSuccessResponse = {
     access_token: string
@@ -53,68 +108,6 @@ export function isAATGrantSuccessResponse(obj: unknown): obj is AATGrantSuccessR
         && 'token_type' in obj && obj.token_type === 'bearer'
     )    
 }
-
-export type AATValidationSuccessResponse = {
-    client_id: string
-    login: null
-    scopes: null
-    user_id: null
-    expires_in: number
-}
-
-// When validating an app access token, Twitch returns { client_id: string, scopes: null, expires_in: number } in the response body
-export function isAATValidationSuccessResponse(obj: unknown): obj is AATValidationSuccessResponse {
-    return (
-        typeof obj === 'object' && obj !== null
-        && 'client_id' in obj && typeof obj.client_id === 'string'
-        && 'scopes' in obj && obj.scopes === null
-        && 'expires_in' in obj && typeof obj.expires_in === 'number'
-    )
-}
-
-export type AATValidationErrorResponse = TokenValidationErrorResponse
-export const isAATValidationErrorResponse = isTokenValidationErrorResponse
-
-export type UATValidationSuccessResponse = {
-    client_id: string
-    login: string
-    user_id: string
-    expires_in: number
-    scopes: string[]
-}
-
-export function isUATValidationSuccessResponse(obj: unknown): obj is UATValidationSuccessResponse {
-    return (
-        typeof obj === 'object' && obj !== null
-        && 'client_id' in obj && typeof obj.client_id === 'string'
-        && 'login' in obj && typeof obj.login === 'string'
-        && 'user_id' in obj && typeof obj.user_id === 'string'
-        && 'expires_in' in obj && typeof obj.expires_in === 'number'
-        && 'scopes' in obj && Array.isArray(obj.scopes) && obj.scopes.every((item: string) => typeof item === 'string')
-    )
-}
-
-export type UAT = {
-    access_token: string
-    expires_at: number
-    refresh_token: string
-    token_type: 'bearer'
-    channel_id: string
-}
-
-export function isUAT(obj: unknown): obj is UAT {
-    return (
-        typeof obj === 'object' && obj !== null
-        && 'access_token' in obj && typeof obj.access_token === 'string'
-        && 'expires_at' in obj && typeof obj.expires_at === 'number'
-        && 'refresh_token' in obj && typeof obj.refresh_token === 'string'
-        && 'token_type' in obj && obj.token_type === 'bearer'
-        && 'channel_id' in obj && typeof obj.channel_id === 'string'
-    )
-}
-
-export type UATValidationErrorResponse = TokenValidationErrorResponse
-export const isUATValidationErrorResponse = isTokenValidationErrorResponse
 
 export type UATGrantRequest = {
     client_id: string
